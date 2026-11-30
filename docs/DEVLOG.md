@@ -1,5 +1,19 @@
 # Neon Magnet — devlog
 
+## v0.1.1 — first live-playtest fix pass (2026-12-01)
+
+v0.1.0 went live (repo + Pages at the 06:00 milestone run) and got its first real-browser, tap-only hand playtest. Verdict: the magnet steering is genuinely fun (Arena 3 "sings"), but NOT YET FUN overall — gate entry was effectively unreachable (6/6 pads lit, never entered the gate), pad triggers felt too precise, the charges HUD showed no pips, the pale core blended into pylon tops, cycling through REPEL to OFF shoved the core, and one pit fall looked like a soft-lock. Fixes:
+
+- **Gate**: GATE_R 0.7 → 0.95; the Crown Field gate moved from (0, 1.5) into its wall-gap mouth (0, 2.6) — rolling through the gap now enters the gate.
+- **Pads**: PAD_R 0.5 → 0.65 and Arena 1's corner pads pulled in to (±4.2, 4.9). (0.75 was tried first: the random-toggle bot wander-cleared Arena 1 2/20 — the anti-slop gate caught it, exactly as designed.)
+- **Field spin-up**: a freshly toggled field ramps 0 → full over 0.12s (deterministic run state), so a quick double-tap through REPEL to OFF barely shoves the core. (0.25s was tried first: decision-bot clears ballooned to 369s — the bot gate caught that too.)
+- **Charges HUD**: the pips were invisible — CSS targeted `#hud-balls-pips` while the HTML id is `hud-charges-pips`, and the pip spans were inline. Fixed; the render check now asserts pip bounding boxes are non-zero.
+- **Core readability**: gold emissive core + a gold glow ring on the floor under it.
+- **Robustness**: event draining snapshots + clears first and guards each event, so one bad event can never wedge the frame loop; the trail resets on respawn.
+- **Teaching**: How to Play now explains field falloff and the spin-up.
+
+Gates after the pass: smoke 82/82; decision bot clears all 3 arenas (49.1s / 61.1s / 43.8s); random-toggle 0/20, spam-one 0/10, no-input never clears. Re-playtest on the live build decides whether M1 is done.
+
 ## v0.1.0 — M1 core (2026-12-01, local build)
 
 First build of Neon Magnet, game #21 in the sprint chain (third 3D game of the current loop). Built locally by the Neon Pinball finale run; the GitHub repo, Pages deploy and live FUN playtest land at the first milestone run.
