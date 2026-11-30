@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.0 — bot harness (anti-slop gates).
+// Neon Magnet v0.1.1 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:

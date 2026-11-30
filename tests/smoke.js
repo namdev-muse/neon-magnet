@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.0 — smoke tests for the pure sim (physics.js).
+// Neon Magnet v0.1.1 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, ARENAS, arenaById, createRun, startRun, toggle, step,
@@ -22,7 +22,7 @@ function runSteps(run, seconds) {
 }
 
 console.log('smoke: Neon Magnet ' + VERSION);
-check('version is 0.1.0', VERSION === '0.1.0', VERSION);
+check('version is 0.1.1', VERSION === '0.1.1', VERSION);
 check('3 arenas defined', ARENAS.length === 3);
 check('arena ids run 1..3 in order', ARENAS.every((a, i) => a.id === i + 1),
   ARENAS.map((a) => a.id).join(','));
@@ -104,7 +104,7 @@ check('arena 1 teaches via a pad on the pull-up line',
   const p = run.arena.pylons[2];
   const before = Math.hypot(run.orb.x - p.x, run.orb.y - p.y);
   toggle(run, 2); toggle(run, 2); // repel
-  runSteps(run, 1.0);
+  runSteps(run, 2.0); // 2s: field ramp (0.12s spin-up) fully engaged
   const after = Math.hypot(run.orb.x - p.x, run.orb.y - p.y);
   check('repel pushes the core away from the pylon', after > before + 0.3,
     `before=${before.toFixed(2)} after=${after.toFixed(2)}`);

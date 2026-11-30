@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.0 — headless browser render check.
+// Neon Magnet v0.1.1 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
@@ -281,7 +281,8 @@ try {
     await page2.evaluate(() =>
       document.getElementById('hud-pads').textContent.includes('Pads 0/4') &&
       document.getElementById('hud-gate').textContent.includes('locked') &&
-      document.querySelectorAll('#hud-charges-pips .ball-pip:not(.spent)').length === 3),
+      document.querySelectorAll('#hud-charges-pips .ball-pip:not(.spent)').length === 3 &&
+      [...document.querySelectorAll('#hud-charges-pips .ball-pip')].every((p) => p.getBoundingClientRect().width > 0)),
     await page2.evaluate(() => document.getElementById('hud-pads').textContent + ' / ' + document.getElementById('hud-gate').textContent));
   await context2.close();
 
