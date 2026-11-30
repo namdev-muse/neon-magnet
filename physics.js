@@ -1,0 +1,508 @@
+// Neon Magnet v0.1.0 — pure simulation core (no DOM, no Three.js).
+//
+// A 3D neon magnetism puzzle: a metal core (orb) rests on a neon
+// arena floor. Fixed magnet pylons each have a polarity: attract /
+// repel / off. The player TAPS a pylon (a discrete tap, never a
+// hold) to cycle its polarity off -> attract -> repel -> off.
+// Magnets are the ONLY force: attract pulls the core toward the
+// pylon, repel pushes it away. Guide the core over every energy
+// pad to light it, then into the exit gate (locked until every pad
+// is lit) to clear the arena. Void pits cost a charge and respawn
+// the core at spawn (pads stay lit); lose all charges and the
+// arena fails.
+//
+// Momentum management is the skill: attract too long and the core
+// sticks to the pylon (pylons are solid posts the core settles
+// against) or overshoots; repel to brake and redirect. There is
+// no auto-pilot, no aim assist and no trajectory oracle: the
+// core's trail is live feedback of where the core IS, never a
+// preview of where it will go.
+//
+// Coordinates: arena units, x in [-6, 6] (west..east), y in
+// [0, 18] (gate end .. spawn end). The core spawns low (y ~16.5)
+// and the gate sits high (y ~1.5). Render maps (x, y) to world
+// (x, 0, y).
+//
+// Deterministic: arenas are hand-built from fixed definitions and
+// the sim has no randomness of its own, so identical
+// (arena, seed, inputs) always produce identical runs.
+
+export const VERSION = '0.1.0';
+
+// ---------------------------------------------------------------- helpers
+export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export function maskCount(mask) {
+  let n = 0;
+  let m = mask;
+  while (m) { n += m & 1; m >>= 1; }
+  return n;
+}
+
+// ---------------------------------------------------------------- constants
+export const ARENA_W = 12;          // x in [-6, 6]
+export const ARENA_H = 18;          // y in [0, 18]
+export const ORB_R = 0.35;
+export const MAX_SPEED = 9;         // hard core-speed cap
+export const DAMPING = 1.8;         // vel *= exp(-DAMPING * dt)
+export const MAGNET_STRENGTH = 40;  // accel = polarity * STRENGTH / max(dist, 1)^1.5, capped
+export const MAGNET_CAP = 30;       // accel magnitude cap (units/s^2)
+export const WALL_RESTITUTION = 0.4;
+export const PAD_R = 0.5;
+export const GATE_R = 0.7;
+export const PYLON_R = 0.4;         // pylons are SOLID posts
+export const STEP_DT = 1 / 240;     // fixed physics substep
+
+export const SCORE = {
+  pad: 500,
+  gate: 1000,
+  chargeBonus: 500,   // per charge remaining at clear
+  timeBonusPerSec: 10,
+};
+
+// Polarity values: 0 = off, 1 = attract, -1 = repel.
+// Tap cycles off -> attract -> repel -> off.
+export const POLARITY = { OFF: 0, ATTRACT: 1, REPEL: -1 };
+export function nextPolarity(p) {
+  if (p === 0) return 1;
+  if (p === 1) return -1;
+  return 0;
+}
+export function polarityName(p) {
+  return p === 1 ? 'attract' : p === -1 ? 'repel' : 'off';
+}
+
+// ---------------------------------------------------------------- arenas
+// Shared shell: outer walls. Each arena adds its own pylons
+// (solid magnet posts), pads (sensors to light), gate (sensor,
+// locked until every pad is lit), pits (void sensors) and extra
+// wall segments.
+function shellWalls() {
+  return [
+    { x1: -6, y1: 0, x2: -6, y2: 18 },
+    { x1: 6, y1: 0, x2: 6, y2: 18 },
+    { x1: -6, y1: 0, x2: 6, y2: 0 },
+    { x1: -6, y1: 18, x2: 6, y2: 18 },
+  ];
+}
+
+function parseArena(def) {
+  const walls = shellWalls().concat(def.walls || []);
+  const pads = (def.pads || []).map((p, i) => ({ x: p.x, y: p.y, index: i }));
+  const pylons = (def.pylons || []).map((p, i) => ({ x: p.x, y: p.y, index: i }));
+  const pits = (def.pits || []).map((p) => ({ x: p.x, y: p.y, r: p.r }));
+  return { ...def, walls, pads, pylons, pits };
+}
+
+export const ARENAS = [
+  parseArena({
+    id: 1,
+    name: 'First Pull',
+    hint: 'Tap a pylon to cycle it: attract (cyan) pulls the core, repel (magenta) pushes it away. Light every pad, then reach the gate.',
+    accent: '#22e6ff',
+    charges: 3,
+    parScore: 4000,
+    parTime: 120,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 0, y: 1.8 },
+    pylons: [
+      { x: -3.2, y: 11 }, { x: 3.2, y: 11 }, { x: 0, y: 5.5 },
+    ],
+    pads: [
+      { x: 0, y: 13.8 },   // first pad on the natural pull-up line
+      { x: -4.6, y: 4.5 }, { x: 4.6, y: 4.5 },
+    ],
+    pits: [],
+    walls: [
+      // one wall with an east gap — the first routing lesson
+      { x1: -6, y1: 9, x2: 3.5, y2: 9 },
+    ],
+  }),
+  parseArena({
+    id: 2,
+    name: 'Cross Currents',
+    hint: 'Void pits cost a charge. Route around them — the wall only opens at its gap.',
+    accent: '#ff3df0',
+    charges: 3,
+    parScore: 7000,
+    parTime: 180,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: -3.5, y: 1.8 },
+    pylons: [
+      { x: -4, y: 13 }, { x: 4, y: 13 }, { x: -4, y: 6 }, { x: 4, y: 6 }, { x: 0, y: 9.5 },
+    ],
+    pads: [
+      { x: -3.5, y: 10 }, { x: 3.5, y: 10 }, { x: 0, y: 4 }, { x: -3.5, y: 13.8 },
+    ],
+    pits: [
+      { x: 0, y: 11.5, r: 1.4 }, { x: 0, y: 6.8, r: 1.4 },
+    ],
+    walls: [
+      // horizontal wall with a west gap — forces routing
+      { x1: -1.5, y1: 8.2, x2: 6, y2: 8.2 },
+    ],
+  }),
+  parseArena({
+    id: 3,
+    name: 'The Crown Field',
+    hint: 'A ring of pylons guards the crown gate. Thread the centre gap and mind the pits.',
+    accent: '#b26bff',
+    charges: 3,
+    parScore: 10000,
+    parTime: 240,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 0, y: 1.5 },
+    pylons: [
+      { x: -4.2, y: 12.5 }, { x: 4.2, y: 12.5 },
+      { x: -4.6, y: 7.5 }, { x: 4.6, y: 7.5 },
+      { x: -3.2, y: 4.2 }, { x: 3.2, y: 4.2 },
+    ],
+    pads: [
+      { x: 0, y: 13.5 },
+      { x: -3.4, y: 10.2 }, { x: 3.4, y: 10.2 },
+      { x: -3.4, y: 5.8 }, { x: 3.4, y: 5.8 },
+      { x: 0, y: 8.8 },
+    ],
+    pits: [
+      { x: -1.8, y: 11.8, r: 1.25 }, { x: 1.8, y: 11.8, r: 1.25 }, { x: 0, y: 6.2, r: 1.35 },
+    ],
+    walls: [
+      // gate wall with a centre gap
+      { x1: -6, y1: 3.1, x2: -1.3, y2: 3.1 },
+      { x1: 1.3, y1: 3.1, x2: 6, y2: 3.1 },
+    ],
+  }),
+];
+
+export function arenaById(id) {
+  return ARENAS.find((a) => a.id === id) || null;
+}
+
+// ---------------------------------------------------------------- run state
+export function createRun(arena, seed = 1) {
+  return {
+    arena,
+    phase: 'playing', // 'playing' | 'won' | 'lost'
+    orb: { x: arena.spawn.x, y: arena.spawn.y, vx: 0, vy: 0 },
+    polarities: arena.pylons.map(() => 0),
+    chargesLeft: arena.charges,
+    chargesUsed: 0,
+    score: 0,
+    scoreParts: null,
+    litMask: 0,
+    time: 0,
+    gateCool: 0,
+    events: [],
+    deniedReason: 'none',
+    failReason: null,
+    seed: seed >>> 0,
+    rng: mulberry32(seed >>> 0),
+    acc: 0,
+  };
+}
+
+export function startRun(id, seed = 1) {
+  const arena = arenaById(id);
+  if (!arena) return null;
+  return createRun(arena, seed);
+}
+
+export function padsLit(run) { return maskCount(run.litMask); }
+export function allLit(run) { return padsLit(run) === run.arena.pads.length; }
+export function liveScore(run) { return run ? run.score : 0; }
+
+function pushEvent(run, type, x, y, extra = {}) {
+  run.events.push({ type, x, y, ...extra });
+}
+
+function capSpeed(orb) {
+  const sp = Math.hypot(orb.vx, orb.vy);
+  if (sp > MAX_SPEED) {
+    orb.vx = (orb.vx / sp) * MAX_SPEED;
+    orb.vy = (orb.vy / sp) * MAX_SPEED;
+  }
+}
+
+// ---------------------------------------------------------------- inputs
+// Every input either acts or names its denial — never silence.
+export function toggle(run, pylonIndex) {
+  if (!run) return 'over';
+  if (run.phase === 'won' || run.phase === 'lost') {
+    run.deniedReason = 'over';
+    pushEvent(run, 'denied', run.orb.x, run.orb.y, { reason: 'over' });
+    return 'over';
+  }
+  if (!Number.isInteger(pylonIndex) || pylonIndex < 0 || pylonIndex >= run.arena.pylons.length) {
+    run.deniedReason = 'badindex';
+    pushEvent(run, 'denied', run.orb.x, run.orb.y, { reason: 'badindex' });
+    return 'badindex';
+  }
+  const pylon = run.arena.pylons[pylonIndex];
+  run.polarities[pylonIndex] = nextPolarity(run.polarities[pylonIndex]);
+  run.deniedReason = 'none';
+  pushEvent(run, 'toggle', pylon.x, pylon.y, {
+    index: pylonIndex,
+    polarity: run.polarities[pylonIndex],
+  });
+  return polarityName(run.polarities[pylonIndex]);
+}
+
+// ---------------------------------------------------------------- collisions
+function collideSegment(orb, seg, radius, restitution) {
+  const dx = seg.x2 - seg.x1;
+  const dy = seg.y2 - seg.y1;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((orb.x - seg.x1) * dx + (orb.y - seg.y1) * dy) / len2 : 0;
+  t = clamp(t, 0, 1);
+  const cx = seg.x1 + dx * t;
+  const cy = seg.y1 + dy * t;
+  let nx = orb.x - cx;
+  let ny = orb.y - cy;
+  const dist = Math.hypot(nx, ny);
+  const minDist = ORB_R + radius;
+  if (dist >= minDist || dist === 0) return null;
+  nx /= dist; ny /= dist;
+  orb.x = cx + nx * minDist;
+  orb.y = cy + ny * minDist;
+  const vn = orb.vx * nx + orb.vy * ny;
+  if (vn < 0) {
+    orb.vx -= (1 + restitution) * vn * nx;
+    orb.vy -= (1 + restitution) * vn * ny;
+  }
+  return { nx, ny };
+}
+
+function collideCircle(orb, cx, cy, radius, restitution) {
+  let nx = orb.x - cx;
+  let ny = orb.y - cy;
+  const dist = Math.hypot(nx, ny);
+  const minDist = ORB_R + radius;
+  if (dist >= minDist || dist === 0) return null;
+  nx /= dist; ny /= dist;
+  orb.x = cx + nx * minDist;
+  orb.y = cy + ny * minDist;
+  const vn = orb.vx * nx + orb.vy * ny;
+  if (vn < 0) {
+    orb.vx -= (1 + restitution) * vn * nx;
+    orb.vy -= (1 + restitution) * vn * ny;
+  }
+  return { nx, ny };
+}
+
+// ---------------------------------------------------------------- step
+function finishClear(run) {
+  run.phase = 'won';
+  const chargeBonus = run.chargesLeft * SCORE.chargeBonus;
+  const timeBonus = Math.max(0, Math.round((run.arena.parTime - run.time) * SCORE.timeBonusPerSec));
+  run.scoreParts = {
+    play: run.score,
+    charges: chargeBonus,
+    time: timeBonus,
+  };
+  run.score += chargeBonus + timeBonus;
+  pushEvent(run, 'clear', run.arena.gate.x, run.arena.gate.y, { score: run.score });
+}
+
+function hitPit(run, pit) {
+  run.chargesLeft--;
+  run.chargesUsed++;
+  pushEvent(run, 'pit', pit.x, pit.y, { chargesLeft: run.chargesLeft });
+  if (run.chargesLeft <= 0) {
+    run.phase = 'lost';
+    run.failReason = 'pits';
+    run.scoreParts = { play: run.score, charges: 0, time: 0 };
+    pushEvent(run, 'gameover', run.orb.x, run.orb.y);
+  } else {
+    // Respawn at spawn with pads kept lit — only the charge is lost.
+    run.orb.x = run.arena.spawn.x;
+    run.orb.y = run.arena.spawn.y;
+    run.orb.vx = 0;
+    run.orb.vy = 0;
+    run.polarities = run.arena.pylons.map(() => 0);
+    pushEvent(run, 'respawn', run.orb.x, run.orb.y, { chargesLeft: run.chargesLeft });
+  }
+}
+
+function substep(run, dt) {
+  if (run.phase !== 'playing') return;
+  const orb = run.orb;
+  run.time += dt;
+  if (run.gateCool > 0) run.gateCool -= dt;
+
+  // magnet forces — the ONLY force in the arena
+  let ax = 0;
+  let ay = 0;
+  for (let i = 0; i < run.arena.pylons.length; i++) {
+    const pol = run.polarities[i];
+    if (pol === 0) continue;
+    const p = run.arena.pylons[i];
+    const dx = p.x - orb.x;
+    const dy = p.y - orb.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist === 0) continue;
+    const mag = Math.min(MAGNET_CAP, MAGNET_STRENGTH / Math.pow(Math.max(dist, 1.0), 1.5));
+    ax += (dx / dist) * pol * mag;
+    ay += (dy / dist) * pol * mag;
+  }
+  orb.vx += ax * dt;
+  orb.vy += ay * dt;
+  // damping (rolling friction) — momentum bleeds off slowly
+  const damp = Math.exp(-DAMPING * dt);
+  orb.vx *= damp;
+  orb.vy *= damp;
+  capSpeed(orb);
+  orb.x += orb.vx * dt;
+  orb.y += orb.vy * dt;
+
+  // walls + solid pylons
+  for (const w of run.arena.walls) {
+    collideSegment(orb, w, 0.06, WALL_RESTITUTION);
+  }
+  for (const p of run.arena.pylons) {
+    collideCircle(orb, p.x, p.y, PYLON_R, WALL_RESTITUTION);
+  }
+  // hard clamp safety net — the core can never leave the world
+  orb.x = clamp(orb.x, -6 + ORB_R, 6 - ORB_R);
+  orb.y = clamp(orb.y, 0 + ORB_R, 18 - ORB_R);
+  capSpeed(orb);
+
+  // pads (sensors — light once on overlap)
+  for (const pad of run.arena.pads) {
+    if (run.litMask & (1 << pad.index)) continue;
+    const d = Math.hypot(orb.x - pad.x, orb.y - pad.y);
+    if (d < ORB_R + PAD_R) {
+      run.litMask |= (1 << pad.index);
+      run.score += SCORE.pad;
+      pushEvent(run, 'pad', pad.x, pad.y, { index: pad.index, lit: padsLit(run) });
+    }
+  }
+  // gate (sensor — locked until every pad is lit)
+  {
+    const g = run.arena.gate;
+    const d = Math.hypot(orb.x - g.x, orb.y - g.y);
+    if (d < ORB_R + GATE_R) {
+      if (allLit(run)) {
+        run.score += SCORE.gate;
+        pushEvent(run, 'gate', g.x, g.y);
+        finishClear(run);
+        return;
+      }
+      if (run.gateCool <= 0) {
+        run.gateCool = 1.0;
+        pushEvent(run, 'gatelocked', g.x, g.y, { lit: padsLit(run), total: run.arena.pads.length });
+      }
+    }
+  }
+  // pits (void sensors — centre inside the pit costs a charge)
+  for (const pit of run.arena.pits) {
+    const d = Math.hypot(orb.x - pit.x, orb.y - pit.y);
+    if (d < pit.r) {
+      hitPit(run, pit);
+      return;
+    }
+  }
+}
+
+export function step(run, dt) {
+  if (!run) return;
+  run.acc += Math.min(dt, 0.25);
+  while (run.acc >= STEP_DT) {
+    substep(run, STEP_DT);
+    run.acc -= STEP_DT;
+    if (run.phase === 'won' || run.phase === 'lost') { run.acc = 0; break; }
+  }
+}
+
+export function rankFor(run) {
+  if (!run || run.phase !== 'won') return null;
+  if (run.score >= run.arena.parScore && run.time <= run.arena.parTime) return 'S';
+  if (run.score >= run.arena.parScore * 0.7) return 'A';
+  return 'B';
+}
+
+// ---------------------------------------------------------------- save
+export function defaultSave() {
+  return {
+    version: 1,
+    unlocked: 1,
+    best: {},
+    settings: {
+      volume: 60,
+      shake: 100,
+      music: true,
+      sfx: true,
+      muted: false,
+      flash: true,
+      textSize: 'normal',
+      contrast: false,
+    },
+  };
+}
+
+export function serializeSave(save) {
+  return JSON.stringify(save);
+}
+
+export function parseSave(text) {
+  const base = defaultSave();
+  try {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object') return base;
+    if (typeof data.unlocked === 'number') base.unlocked = clamp(Math.floor(data.unlocked), 1, ARENAS.length);
+    if (data.best && typeof data.best === 'object') {
+      for (const [k, v] of Object.entries(data.best)) {
+        if (v && typeof v.score === 'number') {
+          base.best[k] = { score: v.score, time: typeof v.time === 'number' ? v.time : 0, rank: ['S', 'A', 'B'].includes(v.rank) ? v.rank : null };
+        }
+      }
+    }
+    if (data.settings && typeof data.settings === 'object') {
+      Object.assign(base.settings, data.settings);
+    }
+    return base;
+  } catch {
+    return base;
+  }
+}
+
+export function recordBest(save, arenaId, result) {
+  const prev = save.best[arenaId];
+  if (!prev || result.score > prev.score) {
+    save.best[arenaId] = { score: result.score, time: result.time || 0, rank: result.rank || null };
+  }
+  if (result.won) {
+    save.unlocked = Math.max(save.unlocked, Math.min(ARENAS.length, arenaId + 1));
+  }
+  return save;
+}
+
+export function isArenaUnlocked(save, arenaId) {
+  return arenaId <= (save.unlocked || 1);
+}
+
+// ---------------------------------------------------------------- feedback tiers
+export const FEEDBACK_TIERS = {
+  small: { trauma: [0.10, 0.20], hitStop: 0 },
+  medium: { trauma: [0.30, 0.50], hitStop: 0.05 },
+  large: { trauma: [0.70, 1.00], hitStop: 0.12 },
+};
+export const FEEDBACK_LAYERS = ['sound', 'particles', 'shake', 'flash', 'pop', 'hitstop'];
+export const FEEDBACK = {
+  toggle: { tier: 'small', trauma: 0.12, hitStop: 0, sfx: 'toggle', particles: 8, flash: 0 },
+  pad: { tier: 'medium', trauma: 0.36, hitStop: 0.05, sfx: 'pad', particles: 22, flash: 0.25 },
+  gatelocked: { tier: 'small', trauma: 0.14, hitStop: 0, sfx: 'denied', particles: 6, flash: 0 },
+  gate: { tier: 'medium', trauma: 0.40, hitStop: 0.05, sfx: 'pad', particles: 26, flash: 0.3 },
+  pit: { tier: 'medium', trauma: 0.42, hitStop: 0.05, sfx: 'pit', particles: 18, flash: 0.2 },
+  respawn: { tier: 'small', trauma: 0.14, hitStop: 0, sfx: 'toggle', particles: 10, flash: 0 },
+  clear: { tier: 'large', trauma: 0.80, hitStop: 0.12, sfx: 'clear', particles: 60, flash: 0.5 },
+  gameover: { tier: 'large', trauma: 0.70, hitStop: 0.10, sfx: 'gameover', particles: 30, flash: 0.3 },
+  denied: { tier: 'small', trauma: 0.12, hitStop: 0, sfx: 'denied', particles: 4, flash: 0 },
+};
