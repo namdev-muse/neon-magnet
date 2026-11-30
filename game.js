@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.0 — Three.js presentation layer.
+// Neon Magnet v0.1.1 — Three.js presentation layer.
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 import * as THREE from 'three';
@@ -182,6 +182,7 @@ let scene = null;
 let camera = null;
 let arenaGroup = null;
 let orbMesh = null;
+let orbRing = null;
 let orbTrail = null;
 let pylonVisuals = [];
 let padVisuals = [];
@@ -584,12 +585,18 @@ function buildArenaScene(arena) {
     arenaGroup.add(beam);
     gateVisual = { torus, disc, beam };
   }
-  // core + trail
+  // core + trail — vivid gold so it never blends into the pale pylon tops
   orbMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.35, 20, 16),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbfd9ff, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffc21f, emissiveIntensity: 1.15, roughness: 0.15, metalness: 0.6 }),
   );
   arenaGroup.add(orbMesh);
+  orbRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.55, 0.05, 10, 32),
+    new THREE.MeshStandardMaterial({ color: 0xffd23d, emissive: 0xffd23d, emissiveIntensity: 1.2, roughness: 0.3, metalness: 0.2 }),
+  );
+  orbRing.rotation.x = Math.PI / 2;
+  arenaGroup.add(orbRing);
   const trailGeo = new THREE.BufferGeometry();
   trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 3), 3));
   orbTrail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: accent, transparent: true, opacity: 0.55 }));
@@ -603,6 +610,7 @@ function syncOrbVisuals(run, t) {
   if (!orbMesh || !run) return;
   const w = arenaToWorld(run.orb.x, run.orb.y, 0.35);
   orbMesh.position.copy(w);
+  if (orbRing) orbRing.position.set(w.x, 0.06, w.z);
   orbMesh.rotation.x += run.orb.vy * 0.02;
   orbMesh.rotation.z -= run.orb.vx * 0.02;
   // trail: live feedback of where the core IS (never a prediction)
@@ -1071,7 +1079,11 @@ function doToggle(index) {
 }
 function drainEvents(run) {
   if (!run) return;
-  for (const e of run.events) {
+  // Snapshot + clear first: one bad event can never wedge the frame loop
+  // (a wedged drain would freeze the core visual mid-arena).
+  const pending = run.events.splice(0, run.events.length);
+  for (const e of pending) {
+    try {
     const w = arenaToWorld(e.x ?? run.orb.x, e.y ?? run.orb.y, 0.35);
     switch (e.type) {
       case 'toggle': {
@@ -1100,6 +1112,7 @@ function drainEvents(run) {
         break;
       case 'respawn':
         feedback('respawn', w);
+        trailPts.length = 0; // no streak across the arena from the pit
         break;
       case 'clear':
         feedback('clear', w, 'ARENA CLEAR');
@@ -1113,8 +1126,8 @@ function drainEvents(run) {
         break;
       default: break;
     }
+    } catch (err) { /* one bad event must never wedge the loop */ }
   }
-  run.events.length = 0;
 }
 
 // ------------------------------------------------------------------ settings wiring

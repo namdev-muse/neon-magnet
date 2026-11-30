@@ -2,7 +2,7 @@
 
 A 3D neon magnetism puzzle built with Three.js. A metal core rests on a neon arena floor. Tap magnet pylons to cycle their polarity — attract pulls the core, repel pushes it away. Light every energy pad, then route the core into the gate before the void pits drain your charges. Momentum management is the skill.
 
-**Status: v0.1.0 — M1 core (local tree only).** The GitHub repo, Pages deploy and live FUN playtest land at the first milestone run. This tree ships 3 hand-crafted arenas with the full loop: live 3D menu, screen stack, HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, settings, FPS guard, and bot-verified sim rules.
+**Status: v0.1.1 — M1 core, live.** Play it: https://namdev-muse.github.io/neon-magnet/ — 3 hand-crafted arenas with the full loop: live 3D menu, screen stack, HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, settings, FPS guard, and bot-verified sim rules. v0.1.1 is the first live-playtest fix pass: bigger pad/gate sensors, the Crown Field gate moved into its gap mouth, field spin-up ramp, visible charge pips, a gold core with a glow ring, and crash-proof event draining.
 
 ![Menu](docs/screenshots/menu-1280x720.png)
 ![Gameplay](docs/screenshots/gameplay-1280x720.png)

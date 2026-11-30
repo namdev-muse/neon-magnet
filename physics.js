@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.0 — pure simulation core (no DOM, no Three.js).
+// Neon Magnet v0.1.1 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon magnetism puzzle: a metal core (orb) rests on a neon
 // arena floor. Fixed magnet pylons each have a polarity: attract /
@@ -27,7 +27,7 @@
 // the sim has no randomness of its own, so identical
 // (arena, seed, inputs) always produce identical runs.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 
 // ---------------------------------------------------------------- helpers
 export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -56,8 +56,12 @@ export const DAMPING = 1.8;         // vel *= exp(-DAMPING * dt)
 export const MAGNET_STRENGTH = 40;  // accel = polarity * STRENGTH / max(dist, 1)^1.5, capped
 export const MAGNET_CAP = 30;       // accel magnitude cap (units/s^2)
 export const WALL_RESTITUTION = 0.4;
-export const PAD_R = 0.5;
-export const GATE_R = 0.7;
+export const PAD_R = 0.65;
+export const GATE_R = 0.95;
+// A freshly toggled field spins up over this many seconds (0 -> full
+// strength), so cycling a pylon through REPEL to OFF with a quick
+// double-tap barely shoves the core. Part of run state: deterministic.
+export const FIELD_RAMP = 0.12;
 export const PYLON_R = 0.4;         // pylons are SOLID posts
 export const STEP_DT = 1 / 240;     // fixed physics substep
 
@@ -118,7 +122,7 @@ export const ARENAS = [
     ],
     pads: [
       { x: 0, y: 13.8 },   // first pad on the natural pull-up line
-      { x: -4.6, y: 4.5 }, { x: 4.6, y: 4.5 },
+      { x: -4.2, y: 4.9 }, { x: 4.2, y: 4.9 },
     ],
     pits: [],
     walls: [
@@ -159,7 +163,7 @@ export const ARENAS = [
     parScore: 10000,
     parTime: 240,
     spawn: { x: 0, y: 16.5 },
-    gate: { x: 0, y: 1.5 },
+    gate: { x: 0, y: 2.6 },   // in the gate-wall gap mouth: rolling through the gap enters
     pylons: [
       { x: -4.2, y: 12.5 }, { x: 4.2, y: 12.5 },
       { x: -4.6, y: 7.5 }, { x: 4.6, y: 7.5 },
@@ -193,6 +197,7 @@ export function createRun(arena, seed = 1) {
     phase: 'playing', // 'playing' | 'won' | 'lost'
     orb: { x: arena.spawn.x, y: arena.spawn.y, vx: 0, vy: 0 },
     polarities: arena.pylons.map(() => 0),
+    ramp: arena.pylons.map(() => 0),
     chargesLeft: arena.charges,
     chargesUsed: 0,
     score: 0,
@@ -247,6 +252,7 @@ export function toggle(run, pylonIndex) {
   }
   const pylon = run.arena.pylons[pylonIndex];
   run.polarities[pylonIndex] = nextPolarity(run.polarities[pylonIndex]);
+  run.ramp[pylonIndex] = 0; // field spins up from zero (FIELD_RAMP)
   run.deniedReason = 'none';
   pushEvent(run, 'toggle', pylon.x, pylon.y, {
     index: pylonIndex,
@@ -327,6 +333,7 @@ function hitPit(run, pit) {
     run.orb.vx = 0;
     run.orb.vy = 0;
     run.polarities = run.arena.pylons.map(() => 0);
+    run.ramp = run.arena.pylons.map(() => 0);
     pushEvent(run, 'respawn', run.orb.x, run.orb.y, { chargesLeft: run.chargesLeft });
   }
 }
@@ -342,13 +349,14 @@ function substep(run, dt) {
   let ay = 0;
   for (let i = 0; i < run.arena.pylons.length; i++) {
     const pol = run.polarities[i];
+    if (run.ramp[i] < 1) run.ramp[i] = Math.min(1, run.ramp[i] + dt / FIELD_RAMP);
     if (pol === 0) continue;
     const p = run.arena.pylons[i];
     const dx = p.x - orb.x;
     const dy = p.y - orb.y;
     const dist = Math.hypot(dx, dy);
     if (dist === 0) continue;
-    const mag = Math.min(MAGNET_CAP, MAGNET_STRENGTH / Math.pow(Math.max(dist, 1.0), 1.5));
+    const mag = Math.min(MAGNET_CAP, MAGNET_STRENGTH / Math.pow(Math.max(dist, 1.0), 1.5)) * run.ramp[i];
     ax += (dx / dist) * pol * mag;
     ay += (dy / dist) * pol * mag;
   }

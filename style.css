@@ -194,8 +194,9 @@ h3 { color: var(--gold); margin: 14px 0 6px; letter-spacing: 0.08em; }
 }
 .hud-balls { display: flex; align-items: center; gap: 6px; }
 .hud-balls-label { font-size: 0.75rem; letter-spacing: 0.12em; color: var(--muted); }
-#hud-balls-pips { display: inline-flex; gap: 4px; }
+#hud-charges-pips { display: inline-flex; gap: 4px; }
 .ball-pip {
+  display: inline-block;
   width: 12px; height: 12px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #ffffff, var(--cyan) 60%, #0a5a74);
   box-shadow: 0 0 8px rgba(34, 230, 255, 0.8);
