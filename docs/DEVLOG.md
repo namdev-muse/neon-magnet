@@ -1,5 +1,9 @@
 # Neon Magnet — devlog
 
+## v0.5.0 — M5 polish & robustness (2026-12-01)
+
+Presentation-only pass, physics frozen (campaign curve unchanged 24.8s → 79.5s): portrait framing tightened (steeper top-down rig + tighter width margin so the arena stretches taller and the vertical bands shrink; menu panel centres in portrait, pylon buttons and HUD type enlarge for touch), landscape menu demo shifted right of the panel so the live arena is fully visible, Play now names its arena ("Play — Arena N") and defaults to the next uncleared arena so Play and the "Next up" hint always agree, core stretch is now directional (elongates along travel, reads in a still frame), reduce-flashing also stills the CSS pulse animations, FPS guard refreshes the perf readout immediately. HUD already showed current-run state only (verified, no stale max). Gates: smoke + bot + render check + size sweep by eye; live FUN playtest decides M5.
+
 ## v0.4.0 — M4 progression & depth: Endless Magnet (2026-12-01)
 
 **Endless Magnet** is in: seeded depths that ride the 12-arena difficulty curve in order (depth 1 = First Pull's field, depth 12 = The Apex Field), then loop with extra void pits and rising par. Each depth is a mirror-flipped variant of its campaign template, deterministic per (seed, depth). One failed depth ends the run; pads banked on the loss still count; best depth + total score persist. Per-arena S/A/B ranks (saved since M1) are verified with explicit tier tests and now also show on endless depth-cleared screens.
