@@ -1,4 +1,4 @@
-// Neon Magnet v0.2.1 — Three.js presentation layer.
+// Neon Magnet v0.3.0 — Three.js presentation layer.
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 import * as THREE from 'three';
@@ -46,7 +46,7 @@ const state = {
   selectedArena: 1,
   seedCounter: 1,
 };
-const fxCounts = { toggle: 0, pad: 0, gatelocked: 0, gate: 0, pit: 0, respawn: 0, clear: 0, gameover: 0, denied: 0 };
+const fxCounts = { toggle: 0, pad: 0, gatelocked: 0, gate: 0, gateopen: 0, pit: 0, respawn: 0, clear: 0, gameover: 0, denied: 0 };
 
 function currentArena() {
   const run = activeRun();
@@ -91,11 +91,20 @@ function tone(freq, dur, type = 'sine', gain = 0.2, slideTo = null, delay = 0) {
   osc.connect(g); g.connect(masterGain);
   osc.start(t0); osc.stop(t0 + dur + 0.02);
 }
-function playSfx(name) {
+function playSfx(name, polarity = 0) {
   if (!audioCtx) return;
   switch (name) {
-    case 'toggle': tone(520, 0.09, 'square', 0.10, 780); break;
+    case 'toggle':
+      // Polarity is audible without looking: attract rises, repel
+      // falls, off clicks flat — so cycling through REPEL to OFF is
+      // never a surprise knockback you didn't hear coming (M3).
+      if (polarity === 1) tone(520, 0.10, 'square', 0.10, 880);
+      else if (polarity === -1) tone(880, 0.10, 'square', 0.10, 440);
+      else tone(440, 0.06, 'square', 0.08);
+      break;
     case 'pad': tone(880, 0.16, 'sine', 0.2); tone(1320, 0.22, 'sine', 0.14, null, 0.05); break;
+    case 'gateopen': [659, 880, 1174].forEach((f, i) => tone(f, 0.20, 'triangle', 0.16, null, i * 0.07)); break;
+    case 'respawn': tone(330, 0.12, 'sine', 0.12, 660); break;
     case 'denied': tone(140, 0.14, 'square', 0.12, 90); break;
     case 'pit': tone(420, 0.35, 'sawtooth', 0.14, 70); break;
     case 'clear': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.18, null, i * 0.09)); break;
@@ -393,10 +402,10 @@ function toast(msg, seconds = 2.2) {
 function hideToast() {
   $('hud-toast').classList.remove('show');
 }
-function feedback(event, worldPos = null, popText = null) {
+function feedback(event, worldPos = null, popText = null, polarity = 0) {
   const tier = FEEDBACK[event] || FEEDBACK.denied;
   fxCounts[event] = (fxCounts[event] || 0) + 1;
-  playSfx(tier.sfx);
+  playSfx(tier.sfx, polarity);
   addTrauma(tier.trauma);
   hitStop(tier.hitStop);
   if (tier.flash > 0) flashScreen(tier.flash);
@@ -411,6 +420,9 @@ function feedback(event, worldPos = null, popText = null) {
 }
 function feelInfo() {
   const shakeSetting = (settings.shake ?? 100) / 100;
+  const run = activeRun();
+  let fieldBeamsActive = 0;
+  if (run) for (const p of run.polarities) if (p !== 0) fieldBeamsActive++;
   return {
     trauma: state.trauma,
     shakeSetting,
@@ -420,6 +432,9 @@ function feelInfo() {
     flashEnabled: settings.flash !== false,
     fxCounts: { ...fxCounts },
     particlesAlive: particlesAlive(),
+    fieldBeamsActive,
+    beaconsVisible: padVisuals.filter((v) => v.beacon && v.beacon.material.opacity > 0.05).length,
+    coreSpeed: run ? Math.hypot(run.orb.vx, run.orb.vy) : 0,
   };
 }
 
@@ -547,7 +562,27 @@ function buildArenaScene(arena) {
     const badge = numberSprite(i + 1);
     badge.position.set(w.x, 2.15, w.z);
     arenaGroup.add(badge);
-    pylonVisuals.push({ post, top, ring, badge, index: i, flashT: 0 });
+    // Field-line visuals (M3): three flat rings that flow inward
+    // for attract / outward for repel, plus a faint force beam to
+    // the core showing the CURRENT pull direction (live feedback,
+    // never a trajectory prediction). Hidden while off.
+    const fieldRings = [];
+    for (let k = 0; k < 3; k++) {
+      const fr = new THREE.Mesh(
+        new THREE.TorusGeometry(1, 0.035, 8, 36),
+        new THREE.MeshBasicMaterial({ color: POL_COLORS.off, transparent: true, opacity: 0, depthWrite: false }),
+      );
+      fr.rotation.x = Math.PI / 2;
+      fr.position.set(w.x, 0.12, w.z);
+      arenaGroup.add(fr);
+      fieldRings.push(fr);
+    }
+    const beamGeo = new THREE.BufferGeometry();
+    beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: POL_COLORS.off, transparent: true, opacity: 0 }));
+    beam.frustumCulled = false;
+    arenaGroup.add(beam);
+    pylonVisuals.push({ post, top, ring, badge, fieldRings, beam, index: i, flashT: 0, wx: w.x, wz: w.z });
   });
   // pads: floor rings with a floating gem; lit = gold, unlit = dim cyan
   const padGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.08, 20);
@@ -560,7 +595,16 @@ function buildArenaScene(arena) {
     const gem = new THREE.Mesh(gemGeo, new THREE.MeshStandardMaterial({ color: 0x22e6ff, emissive: 0x22e6ff, emissiveIntensity: 0.9, roughness: 0.25 }));
     gem.position.set(w.x, 0.55, w.z);
     arenaGroup.add(gem);
-    padVisuals.push({ pad: padMesh, gem, index: pad.index, popT: 0 });
+    // Pad beacon (M3): a tall light pillar so an unlit pad stays
+    // readable even when a pylon post occludes the floor ring on
+    // dense arenas. Lit pads keep a short gold beacon.
+    const beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.30, 0.45, 3.4, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x22e6ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    beacon.position.set(w.x, 1.7, w.z);
+    arenaGroup.add(beacon);
+    padVisuals.push({ pad: padMesh, gem, beacon, index: pad.index, popT: 0 });
   }
   // gate: upright torus over a disc
   {
@@ -606,6 +650,7 @@ function buildArenaScene(arena) {
 }
 
 const trailPts = [];
+let trailSparkAcc = 0;
 function syncOrbVisuals(run, t) {
   if (!orbMesh || !run) return;
   const w = arenaToWorld(run.orb.x, run.orb.y, 0.35);
@@ -624,7 +669,36 @@ function syncOrbVisuals(run, t) {
     }
     attr.needsUpdate = true;
   }
-  // pylons: colour by polarity, pulsing rings
+  // Core feel (M3, presentation only): squash/stretch along the
+  // velocity vector so speed reads at a glance, trail particles
+  // while moving, and a white-hot ring when the core is pressed
+  // against an attracting pylon (the "stuck" state is named by
+  // eye — toggle away to release).
+  const speed = Math.hypot(run.orb.vx, run.orb.vy);
+  if (orbMesh) {
+    const stretch = Math.min(0.35, speed * 0.045);
+    orbMesh.scale.set(1 + stretch, 1 - stretch * 0.5, 1 + stretch);
+    if (speed > 0.01) orbMesh.rotation.y = Math.atan2(run.orb.vx, run.orb.vy);
+  }
+  let stuck = false;
+  for (const p of run.arena.pylons) {
+    if (Math.hypot(run.orb.x - p.x, run.orb.y - p.y) < 0.95 && speed < 1.2) { stuck = true; break; }
+  }
+  if (orbRing) {
+    orbRing.material.emissive.setHex(stuck ? 0xffffff : 0xffd23d);
+    orbRing.material.color.setHex(stuck ? 0xffffff : 0xffd23d);
+    const rs = stuck ? 1.25 + Math.sin(t * 10) * 0.12 : 1;
+    orbRing.scale.set(rs, rs, 1);
+  }
+  if (speed > 1.5 && state.phase === 'playing') {
+    // Throttled trail sparks (presentation only; physics frozen).
+    trailSparkAcc += 0.016;
+    if (trailSparkAcc > 0.05) {
+      trailSparkAcc = 0;
+      spawnParticles(w.x, w.y, w.z, 0xffd23d, 2, 0.5, 0.8);
+    }
+  }
+  // pylons: colour by polarity, pulsing rings, field lines
   for (const v of pylonVisuals) {
     const pol = run.polarities[v.index];
     const name = polarityName(pol);
@@ -639,6 +713,25 @@ function syncOrbVisuals(run, t) {
     v.ring.material.emissive.setHex(hex);
     v.ring.material.emissiveIntensity = pol === 0 ? 0.3 : 0.9;
     v.top.position.y = 1.35 + Math.sin(t * 2.5 + v.index) * 0.05;
+    // Field rings flow with the polarity; beam shows current pull.
+    const ramp = run.ramp ? run.ramp[v.index] : 1;
+    for (let k = 0; k < v.fieldRings.length; k++) {
+      const fr = v.fieldRings[k];
+      if (pol === 0) { fr.material.opacity = 0; continue; }
+      const phase = ((t * 0.9 + k / 3 + v.index * 0.17) % 1 + 1) % 1;
+      const r = pol === 1 ? 2.6 - phase * 1.7 : 0.9 + phase * 1.7;
+      fr.scale.set(r, r, 1);
+      fr.material.color.setHex(hex);
+      fr.material.opacity = (pol === 1 ? phase : 1 - phase) * 0.55 * ramp;
+    }
+    if (v.beam) {
+      const attr = v.beam.geometry.attributes.position;
+      attr.setXYZ(0, v.wx, 0.9, v.wz);
+      attr.setXYZ(1, w.x, w.y, w.z);
+      attr.needsUpdate = true;
+      v.beam.material.color.setHex(hex);
+      v.beam.material.opacity = pol === 0 ? 0 : 0.35 * ramp;
+    }
   }
   // pads: lit = gold + raised gem
   for (const v of padVisuals) {
@@ -653,6 +746,12 @@ function syncOrbVisuals(run, t) {
     v.gem.material.emissiveIntensity = lit ? 1.6 : 0.9;
     v.pad.material.emissive.setHex(lit ? 0xffdf2e : 0x22e6ff);
     v.pad.material.emissiveIntensity = lit ? 1.1 : 0.4 + Math.sin(t * 4 + v.index) * 0.12;
+    if (v.beacon) {
+      v.beacon.material.color.setHex(lit ? 0xffdf2e : 0x22e6ff);
+      v.beacon.material.opacity = lit ? 0.12 : 0.24 + Math.sin(t * 3 + v.index * 1.4) * 0.07;
+      v.beacon.scale.y = lit ? 0.45 : 1;
+      v.beacon.position.y = lit ? 0.77 : 1.7;
+    }
   }
   // gate pulses when open
   if (gateVisual) {
@@ -877,6 +976,7 @@ function updateHud() {
   }
   lastHudLit = litNow;
   if (run.chargesLeft !== lastHudCharges) {
+    const lostCharge = lastHudCharges >= 0 && run.chargesLeft < lastHudCharges;
     lastHudCharges = run.chargesLeft;
     const pips = $('hud-charges-pips');
     pips.innerHTML = '';
@@ -884,6 +984,12 @@ function updateHud() {
       const pip = document.createElement('span');
       pip.className = 'ball-pip' + (i < run.chargesLeft ? '' : ' spent');
       pips.appendChild(pip);
+    }
+    if (lostCharge) {
+      const wrap = $('hud-charges');
+      wrap.classList.remove('charge-lost');
+      void wrap.offsetWidth;
+      wrap.classList.add('charge-lost');
     }
   }
   const gateEl = $('hud-gate');
@@ -1095,7 +1201,7 @@ function drainEvents(run) {
     const w = arenaToWorld(e.x ?? run.orb.x, e.y ?? run.orb.y, 0.35);
     switch (e.type) {
       case 'toggle': {
-        feedback('toggle', w);
+        feedback('toggle', w, null, e.polarity ?? 0);
         const v = pylonVisuals[e.index];
         if (v) v.flashT = 1;
         break;
@@ -1104,7 +1210,13 @@ function drainEvents(run) {
         feedback('pad', w, '+500');
         const v = padVisuals[e.index];
         if (v) v.popT = 1;
-        if (allLit(run)) toast('All pads lit — route the core into the gate!', 2.6);
+        if (allLit(run)) {
+          // Gate-open is its own beat (M3): arpeggio + flash +
+          // burst at the gate, not just a toast.
+          const gw = arenaToWorld(run.arena.gate.x, run.arena.gate.y, 0.35);
+          feedback('gateopen', gw, 'GATE OPEN');
+          toast('All pads lit — route the core into the gate!', 2.6);
+        }
         break;
       }
       case 'gatelocked':

@@ -193,6 +193,11 @@ h3 { color: var(--gold); margin: 14px 0 6px; letter-spacing: 0.08em; }
   100% { transform: scale(1); }
 }
 .hud-balls { display: flex; align-items: center; gap: 6px; }
+.hud-balls.charge-lost { animation: charge-lost 0.5s ease-out; }
+@keyframes charge-lost {
+  0% { transform: scale(1.3); filter: hue-rotate(-60deg) brightness(1.6); }
+  100% { transform: scale(1); filter: none; }
+}
 .hud-balls-label { font-size: 0.75rem; letter-spacing: 0.12em; color: var(--muted); }
 #hud-charges-pips { display: inline-flex; gap: 4px; }
 .ball-pip {

@@ -1,4 +1,4 @@
-// Neon Magnet v0.2.1 — pure simulation core (no DOM, no Three.js).
+// Neon Magnet v0.3.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon magnetism puzzle: a metal core (orb) rests on a neon
 // arena floor. Fixed magnet pylons each have a polarity: attract /
@@ -27,7 +27,7 @@
 // the sim has no randomness of its own, so identical
 // (arena, seed, inputs) always produce identical runs.
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
 
 // ---------------------------------------------------------------- helpers
 export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -776,7 +776,8 @@ export const FEEDBACK = {
   gatelocked: { tier: 'small', trauma: 0.14, hitStop: 0, sfx: 'denied', particles: 6, flash: 0 },
   gate: { tier: 'medium', trauma: 0.40, hitStop: 0.05, sfx: 'pad', particles: 26, flash: 0.3 },
   pit: { tier: 'medium', trauma: 0.42, hitStop: 0.05, sfx: 'pit', particles: 18, flash: 0.2 },
-  respawn: { tier: 'small', trauma: 0.14, hitStop: 0, sfx: 'toggle', particles: 10, flash: 0 },
+  respawn: { tier: 'small', trauma: 0.14, hitStop: 0, sfx: 'respawn', particles: 10, flash: 0 },
+  gateopen: { tier: 'medium', trauma: 0.38, hitStop: 0.05, sfx: 'gateopen', particles: 30, flash: 0.35 },
   clear: { tier: 'large', trauma: 0.80, hitStop: 0.12, sfx: 'clear', particles: 60, flash: 0.5 },
   gameover: { tier: 'large', trauma: 0.70, hitStop: 0.10, sfx: 'gameover', particles: 30, flash: 0.3 },
   denied: { tier: 'small', trauma: 0.12, hitStop: 0, sfx: 'denied', particles: 4, flash: 0 },
