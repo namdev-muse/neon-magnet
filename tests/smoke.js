@@ -1,10 +1,10 @@
-// Neon Magnet v0.3.1 — smoke tests for the pure sim (physics.js).
+// Neon Magnet v0.4.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
-  VERSION, ARENAS, arenaById, createRun, startRun, toggle, step,
-  padsLit, allLit, liveScore, rankFor, SCORE,
-  defaultSave, serializeSave, parseSave, recordBest, isArenaUnlocked,
-  FEEDBACK, FEEDBACK_TIERS, FEEDBACK_LAYERS,
+  VERSION, ARENAS, arenaById, createRun, startRun, generateEndlessArena,
+  toggle, step, padsLit, allLit, liveScore, rankFor, SCORE,
+  defaultSave, serializeSave, parseSave, recordBest, recordEndlessBest,
+  isArenaUnlocked, FEEDBACK, FEEDBACK_TIERS, FEEDBACK_LAYERS,
   nextPolarity, polarityName, MAX_SPEED, ORB_R, PYLON_R,
 } from '../physics.js';
 
@@ -22,7 +22,7 @@ function runSteps(run, seconds) {
 }
 
 console.log('smoke: Neon Magnet ' + VERSION);
-check('version is 0.3.1', VERSION === '0.3.1', VERSION);
+check('version is 0.4.0', VERSION === '0.4.0', VERSION);
 check('12 arenas defined', ARENAS.length === 12);
 check('arena ids run 1..12 in order', ARENAS.every((a, i) => a.id === i + 1),
   ARENAS.map((a) => a.id).join(','));
@@ -228,6 +228,76 @@ check('arena 1 teaches via a pad on the pull-up line',
   check('feedback tiers are ordered small<medium<large',
     FEEDBACK_TIERS.small.trauma[1] < FEEDBACK_TIERS.medium.trauma[0] && FEEDBACK_TIERS.medium.trauma[1] < FEEDBACK_TIERS.large.trauma[0]);
   check('feedback layers named', FEEDBACK_LAYERS.length >= 5);
+}
+
+// --- endless generator (M4) -----------------------------------------------------
+{
+  const inside = (x, y) => x >= -6 && x <= 6 && y >= 0 && y <= 18;
+  let allValid = true;
+  let detail = '';
+  for (const seed of [1, 7, 42, 2026]) {
+    for (let d = 1; d <= 24; d++) {
+      const a = generateEndlessArena(seed, d);
+      const t = ARENAS[(d - 1) % ARENAS.length];
+      const ok = a.endless === true && a.depth === d && a.templateId === t.id &&
+        a.pads.length === t.pads.length && a.pylons.length === t.pylons.length &&
+        a.pits.length >= t.pits.length && a.charges === t.charges &&
+        inside(a.spawn.x, a.spawn.y) && inside(a.gate.x, a.gate.y) &&
+        a.pylons.every((p) => inside(p.x, p.y)) && a.pads.every((p) => inside(p.x, p.y)) &&
+        a.pits.every((p) => inside(p.x, p.y)) &&
+        a.pits.every((p) => Math.hypot(a.spawn.x - p.x, a.spawn.y - p.y) > p.r) &&
+        a.pits.every((p) => Math.hypot(a.gate.x - p.x, a.gate.y - p.y) > p.r) &&
+        a.pads.every((pad) => a.pits.every((p) => Math.hypot(pad.x - p.x, pad.y - p.y) > p.r));
+      if (!ok) { allValid = false; detail = `seed=${seed} depth=${d}`; }
+    }
+  }
+  check('endless depths 1-24 x 4 seeds: valid arenas riding the campaign templates', allValid, detail);
+  const e1 = generateEndlessArena(7, 5);
+  const e2 = generateEndlessArena(7, 5);
+  check('endless generation is deterministic per (seed, depth)',
+    JSON.stringify(e1.pads) === JSON.stringify(e2.pads) && JSON.stringify(e1.pits) === JSON.stringify(e2.pits));
+  check('endless depths differ from each other',
+    JSON.stringify(generateEndlessArena(7, 5).pads) !== JSON.stringify(generateEndlessArena(7, 6).pads));
+  check('endless depth 1 rides template 1 (teaching field, par preserved)',
+    generateEndlessArena(1, 1).templateId === 1 && generateEndlessArena(1, 1).parScore === ARENAS[0].parScore);
+  check('endless loop depths raise par (rank pressure scales)',
+    generateEndlessArena(1, 13).parScore === ARENAS[0].parScore + 500);
+  check('endless depth 13 adds loop pits over its template',
+    generateEndlessArena(1, 13).pits.length > ARENAS[0].pits.length);
+  const run = createRun(generateEndlessArena(3, 4), 3);
+  check('endless run starts playing at spawn with pylons off',
+    run.phase === 'playing' && run.orb.x === run.arena.spawn.x && run.polarities.every((p) => p === 0));
+  check('endless arena ranks via its par (rankFor works on endless)',
+    (() => { const r = createRun(generateEndlessArena(3, 4), 3); r.phase = 'won'; r.score = r.arena.parScore; r.time = r.arena.parTime; return rankFor(r) === 'S'; })());
+}
+{
+  const save = defaultSave();
+  check('default save has empty endless bests', save.endless.bestDepth === 0 && save.endless.bestScore === 0);
+  recordEndlessBest(save, 5, 20000);
+  check('recordEndlessBest banks depth + score', save.endless.bestDepth === 5 && save.endless.bestScore === 20000);
+  recordEndlessBest(save, 3, 99999);
+  check('recordEndlessBest is max-only per field', save.endless.bestDepth === 5 && save.endless.bestScore === 99999);
+  const rt = parseSave(serializeSave(save));
+  check('endless bests round-trip through JSON', rt.endless.bestDepth === 5 && rt.endless.bestScore === 99999);
+  check('parseSave tolerates a pre-M4 save (no endless block)',
+    parseSave('{"unlocked":2,"best":{}}').endless.bestDepth === 0);
+  check('parseSave rejects garbage endless values',
+    parseSave('{"endless":{"bestDepth":-3,"bestScore":"x"}}').endless.bestScore === 0);
+}
+
+// --- rank tiers (M4 verify: S/A/B thresholds) -----------------------------------
+{
+  const mk = (score, time) => {
+    const r = startRun(1, 1);
+    r.phase = 'won'; r.score = score; r.time = time;
+    return r;
+  };
+  const par = ARENAS[0].parScore;
+  const parT = ARENAS[0].parTime;
+  check('rank S needs par score within par time', rankFor(mk(par, parT)) === 'S');
+  check('rank S denied when slow (falls to A)', rankFor(mk(par, parT + 1)) === 'A');
+  check('rank A at 70% of par', rankFor(mk(Math.ceil(par * 0.7), parT + 60)) === 'A');
+  check('rank B below 70% of par', rankFor(mk(Math.floor(par * 0.7) - 1, parT + 60)) === 'B');
 }
 
 console.log(`smoke: ${passed}/${passed + failed} passed`);

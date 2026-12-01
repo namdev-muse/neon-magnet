@@ -1,4 +1,4 @@
-// Neon Magnet v0.3.1 — headless browser render check.
+// Neon Magnet v0.4.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
@@ -16,6 +16,10 @@
 //   - pause focuses Resume; Enter resumes
 //   - ?arena=2 / ?arena=12 jump straight into those arenas (the
 //     playtest path); arena 12 is the last arena (All Arenas Clear)
+//   - Endless Magnet (M4): ?endless=1 starts depth 1, the HUD names
+//     the depth, the autopilot clears it, the depth-cleared screen
+//     banks the endless best, Next Depth advances, quitting to the
+//     menu keeps the best line, ?depth=5 jumps deep
 //   - feel state returns to rest; shake/flash/music toggles work; the
 //     FPS guard steps the DPR cap down on a 2x-DPI page
 //   - portrait layout fits with the HUD visible
@@ -309,6 +313,71 @@ try {
   console.log('render-check: arena 12 shot captured');
   await context3.close();
 
+  // --- endless magnet (M4) -------------------------------------------------------
+  const contextE = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
+  const pageE = await newPage(contextE, 'endless');
+  await pageE.goto(`http://127.0.0.1:${port}/?endless=1&seed=7`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await pageE.waitForFunction(() => window.__game && window.__game.state.phase === 'playing', null, { timeout: 30000 });
+  check('?endless=1 starts Endless Magnet at depth 1', await pageE.evaluate(() => {
+    const i = window.__game.info();
+    return i.mode === 'endless' && i.depth === 1;
+  }), await pageE.evaluate(() => JSON.stringify(window.__game.info())));
+  check('endless HUD names the depth', await pageE.evaluate(() =>
+    document.getElementById('hud-arena').textContent.includes('Endless Magnet · Depth 1')),
+    await pageE.evaluate(() => document.getElementById('hud-arena').textContent));
+  check('endless depth 1 builds its pylon buttons (template 1: 3)', await pageE.evaluate(() =>
+    document.querySelectorAll('#pylon-controls .pylon-btn').length === 3));
+  await pageE.evaluate(() => window.__game.autopilot(true));
+  await pageE.waitForFunction(() => window.__game.state.phase === 'complete', null, { timeout: 240000 });
+  check('autopilot clears endless depth 1 (depth-cleared screen)', await pageE.evaluate(() =>
+    document.getElementById('complete-title').textContent.includes('Depth 1 Cleared')),
+    await pageE.evaluate(() => document.getElementById('complete-title').textContent));
+  check('depth-cleared screen shows the rank badge', await pageE.evaluate(() =>
+    /^RANK [SAB]$/.test(document.getElementById('complete-rank').textContent.trim())));
+  check('endless best banks on the clear (depth + score)', await pageE.evaluate(() => {
+    const e = window.__game.endlessInfo();
+    return e.cleared === 1 && e.totalScore > 0 && e.best.bestDepth >= 1 && e.best.bestScore >= e.totalScore;
+  }), await pageE.evaluate(() => JSON.stringify(window.__game.endlessInfo())));
+  check('Next Depth button is offered and focused', await pageE.evaluate(() => {
+    const b = document.getElementById('btn-next');
+    return !b.classList.contains('hidden') && b.textContent.includes('Next Depth') && document.activeElement === b;
+  }));
+  await pageE.screenshot({ timeout: 120000, path: path.join(SHOTS_DIR, 'endless-depth1-cleared.png') });
+  console.log('render-check: endless depth-cleared shot captured');
+  await pageE.evaluate(() => window.__game.autopilot(false));
+  await pageE.click('#btn-next');
+  await pageE.waitForFunction(() => window.__game.state.phase === 'playing' && window.__game.info().depth === 2, null, { timeout: 10000 });
+  check('Next Depth advances to depth 2', true);
+  check('endless HUD follows to depth 2 with the banked total', await pageE.evaluate(() =>
+    document.getElementById('hud-arena').textContent.includes('Depth 2') &&
+    /Score \d+/.test(document.getElementById('hud-score').textContent)),
+    await pageE.evaluate(() => document.getElementById('hud-arena').textContent + ' / ' + document.getElementById('hud-score').textContent));
+  await pageE.screenshot({ timeout: 120000, path: path.join(SHOTS_DIR, 'endless-depth2-1280x720.png') });
+  console.log('render-check: endless depth 2 shot captured');
+  await pageE.evaluate(() => window.__game.quitToMenu());
+  await pageE.waitForFunction(() => window.__game.state.phase === 'menu', null, { timeout: 5000 });
+  check('menu shows the endless best after quitting', await pageE.evaluate(() =>
+    /Endless best: 1 depth · \d+ pts/.test(document.getElementById('menu-endless-best').textContent)),
+    await pageE.evaluate(() => document.getElementById('menu-endless-best').textContent));
+  check('menu has the Endless Magnet button (secondary to Play)', await pageE.evaluate(() => {
+    const b = document.getElementById('btn-endless');
+    return b && b.textContent.includes('Endless Magnet') && !b.classList.contains('primary');
+  }));
+  await pageE.click('#btn-endless');
+  await pageE.waitForFunction(() => window.__game.state.phase === 'playing' && window.__game.info().mode === 'endless', null, { timeout: 10000 });
+  check('Endless Magnet button starts a fresh endless run at depth 1', await pageE.evaluate(() =>
+    window.__game.info().depth === 1 && window.__game.endlessInfo().totalScore === 0));
+  await contextE.close();
+  const contextE2 = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
+  const pageE2 = await newPage(contextE2, 'endless-depth');
+  await pageE2.goto(`http://127.0.0.1:${port}/?endless=1&seed=7&depth=5`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await pageE2.waitForFunction(() => window.__game && window.__game.state.phase === 'playing', null, { timeout: 30000 });
+  check('?depth=5 jumps straight to endless depth 5 (template 5: 7 pads)', await pageE2.evaluate(() => {
+    const i = window.__game.info();
+    return i.depth === 5 && i.total === 7;
+  }), await pageE2.evaluate(() => JSON.stringify(window.__game.info())));
+  await contextE2.close();
+
   // --- toggles + FPS guard -------------------------------------------------------
   const contextG = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
   const pageG = await newPage(contextG, 'fps-guard');
@@ -390,4 +459,4 @@ try {
 }
 
 if (failures.length > 0) { console.error(`render-check: ${failures.length} failure(s)`); process.exit(1); }
-console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, arenas, gameplay, arena 12, portrait)`);
+console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, arenas, gameplay, arena 12, endless, portrait)`);

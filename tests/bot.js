@@ -1,4 +1,4 @@
-// Neon Magnet v0.3.1 — bot harness (anti-slop gates).
+// Neon Magnet v0.4.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:
@@ -16,7 +16,7 @@
 //    every arena: one pylon cannot tour every pad + the gate.
 //  - Spam-all is reported for honesty (not a hard gate).
 import {
-  ARENAS, startRun, toggle, step, padsLit, allLit, mulberry32, clamp,
+  ARENAS, startRun, createRun, generateEndlessArena, toggle, step, padsLit, allLit, mulberry32, clamp,
 } from '../physics.js';
 
 let failed = 0;
@@ -219,10 +219,9 @@ function decisionBot(run, maxTime = 400) {
 }
 
 // ---------------------------------------------------------------- dumb bots
-function dumbBot(kind, arenaId, seed, maxTime = 240) {
-  const run = startRun(arenaId, seed);
+function dumbBotRun(kind, run, seed, rngSalt, maxTime = 240) {
   const DT = 1 / 60;
-  const rng = mulberry32(seed * 7919 + arenaId);
+  const rng = mulberry32(seed * 7919 + rngSalt);
   let tick = 0;
   while (run.phase !== 'won' && run.phase !== 'lost' && run.time < maxTime) {
     if (kind === 'random' && tick % 30 === 0) {
@@ -237,6 +236,9 @@ function dumbBot(kind, arenaId, seed, maxTime = 240) {
     tick++;
   }
   return run;
+}
+function dumbBot(kind, arenaId, seed, maxTime = 240) {
+  return dumbBotRun(kind, startRun(arenaId, seed), seed, arenaId, maxTime);
 }
 
 // ---------------------------------------------------------------- gates
@@ -298,6 +300,60 @@ for (const arena of ARENAS) {
     if (run.phase === 'won') wins++;
   }
   console.log(`  INFO arena ${arena.id}: spamAll bot cleared ${wins}/${SEEDS} (reported, not gated)`);
+}
+
+// ---------------------------------------------------------------- endless gates (M4)
+// Endless Magnet: the decision bot rides deep (clears depths 1-8 on
+// two seeds), the random-toggle bot fails near the start, and depth
+// 8 takes measurably longer than depth 1 (scaling is real).
+console.log('endless gates (M4):');
+const endlessEffort = [];
+for (let depth = 1; depth <= 8; depth++) {
+  let totalTime = 0;
+  let clears = 0;
+  for (const seed of [1, 7]) {
+    const arena = generateEndlessArena(seed, depth);
+    const r = decisionBot(createRun(arena, seed));
+    check(`endless depth ${depth} seed ${seed}: decision bot clears`,
+      r.phase === 'won',
+      `phase=${r.phase} time=${r.time.toFixed(1)} lit=${r.lit}/${arena.pads.length} chargesLeft=${r.chargesLeft}`);
+    if (r.phase === 'won') {
+      console.log(`    (cleared in ${r.time.toFixed(1)}s, score ${r.score}, ${r.chargesLeft} charges left)`);
+      totalTime += r.time;
+      clears++;
+    }
+  }
+  endlessEffort.push(clears > 0 ? totalTime / clears : Infinity);
+}
+console.log('  INFO endless mean clear times: ' + endlessEffort.map((v, i) => `D${i + 1}=${v.toFixed(1)}s`).join(' '));
+check('endless scaling: depth 8 takes longer than depth 1',
+  endlessEffort[7] > endlessEffort[0],
+  endlessEffort.map((v) => v.toFixed(1)).join(','));
+// Loop depths (13-16 = templates 1-4 + extra void pits) must stay
+// clearable too — the loop pit placement is gated, not assumed.
+for (let depth = 13; depth <= 16; depth++) {
+  for (const seed of [1, 7]) {
+    const arena = generateEndlessArena(seed, depth);
+    const r = decisionBot(createRun(arena, seed));
+    check(`endless depth ${depth} seed ${seed} (loop pits): decision bot clears`,
+      r.phase === 'won',
+      `phase=${r.phase} time=${r.time.toFixed(1)} lit=${r.lit}/${arena.pads.length} chargesLeft=${r.chargesLeft}`);
+    if (r.phase === 'won') console.log(`    (cleared in ${r.time.toFixed(1)}s, score ${r.score}, ${r.chargesLeft} charges left)`);
+  }
+}
+{
+  const idle = dumbBotRun('none', createRun(generateEndlessArena(1, 1), 1), 1, 101);
+  check('endless depth 1: no-input bot never clears', idle.phase !== 'won' && padsLit(idle) === 0);
+}
+for (const depth of [1, 5, 8]) {
+  let wins = 0;
+  const SEEDS = 10;
+  for (let s = 0; s < SEEDS; s++) {
+    const seed = 100 + s * 13;
+    const run = dumbBotRun('random', createRun(generateEndlessArena(seed, depth), seed), seed, 100 + depth);
+    if (run.phase === 'won') wins++;
+  }
+  check(`endless depth ${depth}: random-toggle bot clears 0/${SEEDS}`, wins === 0, `wins=${wins}`);
 }
 
 if (failed > 0) { console.error(`bot: ${failed} failure(s)`); process.exit(1); }
