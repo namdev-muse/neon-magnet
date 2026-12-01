@@ -1,4 +1,4 @@
-// Neon Magnet v0.4.0 — Three.js presentation layer.
+// Neon Magnet v0.5.0 — Three.js presentation layer.
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 import * as THREE from 'three';
@@ -299,15 +299,31 @@ function onResize() {
 }
 
 // Frame the whole arena: landscape fits by height, portrait by width.
+// M5 polish: portrait uses a tighter width margin and a steeper
+// (more top-down) rig so the arena stretches taller on screen and
+// the vertical bands shrink; in the menu (landscape) the rig shifts
+// so the live demo sits in the free space right of the panel
+// instead of hiding half behind it.
 function frameCamera(arena) {
   if (!camera) return;
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   const tanHalfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const portrait = aspect < 1;
   const needH = (9.6 / tanHalfV); // arena half-length 9 + margin
-  const needW = (6.6 / (tanHalfV * Math.max(0.3, aspect)));
+  const needW = ((portrait ? 6.3 : 6.6) / (tanHalfV * Math.max(0.3, aspect)));
   const dist = Math.max(needH, needW) * 1.02;
-  cameraPos.set(0, dist * 0.72, dist * 0.62 + 2.2);
+  if (portrait) {
+    cameraPos.set(0, dist * 0.80, dist * 0.52 + 2.2);
+  } else {
+    cameraPos.set(0, dist * 0.72, dist * 0.62 + 2.2);
+  }
   cameraTarget.set(0, 0, 0.6);
+  if (state.phase === 'menu' && !portrait) {
+    // Panel hugs the left ~40% in landscape; aim left of centre so
+    // the demo arena renders right of centre, fully visible.
+    cameraTarget.x = -2.4;
+    cameraPos.x = -2.4;
+  }
 }
 function arenaSpanFrac() {
   if (!camera) return 0;
@@ -693,9 +709,11 @@ function syncOrbVisuals(run, t) {
   // eye — toggle away to release).
   const speed = Math.hypot(run.orb.vx, run.orb.vy);
   if (orbMesh) {
-    // v0.3.1: stronger stretch so speed reads even in a still frame.
-    const stretch = Math.min(0.5, speed * 0.07);
-    orbMesh.scale.set(1 + stretch, 1 - stretch * 0.55, 1 + stretch);
+    // M5: directional stretch — elongate along the velocity axis
+    // only (local +z, rotated to the travel direction) so speed
+    // and heading read even in a still frame. Presentation only.
+    const stretch = Math.min(0.6, speed * 0.08);
+    orbMesh.scale.set(1 - stretch * 0.3, 1 - stretch * 0.55, 1 + stretch);
     if (speed > 0.01) orbMesh.rotation.y = Math.atan2(run.orb.vx, run.orb.vy);
   }
   let stuck = false;
@@ -1166,6 +1184,10 @@ function quitToMenu() {
   if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   state.phase = 'menu';
   state.autopilot = false;
+  // M5: Play must agree with the "Next up" hint — default the
+  // selection to the next uncleared arena on return to the menu
+  // (the player can still pick any unlocked card to override).
+  state.selectedArena = nextUnclearedId();
   resetScreens('menu');
   renderArenaCards();
   updateMenuLines();
@@ -1278,6 +1300,7 @@ function arenaCard(arena) {
     if (!unlocked) return;
     state.selectedArena = arena.id;
     renderArenaCards();
+    updatePlayLabel();
     $('arena-hint').textContent = arena.hint;
     $('arenas-hint').textContent = arena.hint;
     playSfx('toggle');
@@ -1300,6 +1323,14 @@ function renderArenaCards() {
     $('arenas-hint').textContent = sel.hint;
   }
 }
+function nextUnclearedId() {
+  const next = ARENAS.find((a) => !(save.best[a.id] && save.best[a.id].rank));
+  return next ? next.id : ARENAS.length;
+}
+function updatePlayLabel() {
+  const sel = arenaById(state.selectedArena);
+  $('btn-play').textContent = sel ? `Play — Arena ${sel.id}` : 'Play';
+}
 function updateMenuLines() {
   const cleared = ARENAS.filter((a) => save.best[a.id] && save.best[a.id].rank).length;
   const ranks = { S: 0, A: 0, B: 0 };
@@ -1314,6 +1345,7 @@ function updateMenuLines() {
   $('menu-hint').textContent = next ? `Next up: Arena ${next.id} — ${next.name}` : 'Every arena cleared. Chase the S ranks!';
   $('menu-endless-best').textContent = save.endless && save.endless.bestScore > 0
     ? `Endless best: ${save.endless.bestDepth} ${depthWord(save.endless.bestDepth)} · ${save.endless.bestScore} pts` : '';
+  updatePlayLabel();
 }
 
 // ------------------------------------------------------------------ input
@@ -1395,6 +1427,7 @@ function applySettings() {
   document.body.classList.toggle('text-large', settings.textSize === 'large');
   document.body.classList.toggle('text-xlarge', settings.textSize === 'xlarge');
   document.body.classList.toggle('high-contrast', !!settings.contrast);
+  document.body.classList.toggle('reduce-flashing', settings.flash === false);
   $('volume-range').value = settings.volume ?? 60;
   $('volume-value').textContent = (settings.volume ?? 60) + '%';
   $('shake-range').value = settings.shake ?? 100;
@@ -1443,6 +1476,7 @@ function wireSettings() {
   $('reduce-flashing').addEventListener('change', (e) => {
     settings.flash = !e.target.checked;
     persistSave();
+    applySettings();
   });
   $('text-size-select').addEventListener('change', (e) => {
     settings.textSize = e.target.value;
@@ -1470,6 +1504,7 @@ function triggerFpsGuard() {
     dprCap = Math.max(1, dprCap - 0.5);
     particleScale = Math.max(0.35, particleScale - 0.3);
     onResize();
+    updatePerfLine();
   }
 }
 function fpsInfo() {
@@ -1680,6 +1715,7 @@ initThree();
 applySettings();
 wireSettings();
 wireUi();
+state.selectedArena = nextUnclearedId();
 renderArenaCards();
 updateMenuLines();
 if (urlEndless) {

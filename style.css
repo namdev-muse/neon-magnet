@@ -1,4 +1,4 @@
-/* Neon Magnet v0.1.0 — neon UI: anchors + containers, reference 1920x1080 expand. */
+/* Neon Magnet v0.5.0 — neon UI: anchors + containers, reference 1920x1080 expand. */
 :root {
   --cyan: #22e6ff;
   --magenta: #ff2e9e;
@@ -26,6 +26,12 @@ html, body {
 body.high-contrast { --text: #ffffff; --muted: #d6e6ff; --panel: rgba(2, 2, 12, 0.94); }
 body.text-large { --text-scale: 1.2; }
 body.text-xlarge { --text-scale: 1.4; }
+/* M5: reduce-flashing also stills the CSS pulse animations, not
+   just the hit-flash overlay (accessibility toggle must cover
+   every flashing element). */
+body.reduce-flashing .hud-gate.open { animation: none; }
+body.reduce-flashing #hud-pads.pulse { animation: none; }
+body.reduce-flashing .hud-balls.charge-lost { animation: none; }
 #game-container, #game-container canvas {
   position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 }
@@ -184,7 +190,7 @@ h3 { color: var(--gold); margin: 14px 0 6px; letter-spacing: 0.08em; }
   border-radius: 10px;
   padding: 6px 12px;
 }
-#hud .hud-mid { justify-content: center; }
+#hud .hud-mid { justify-content: center; gap: 18px; }
 #hud button { pointer-events: auto; }
 .hud-best { color: var(--gold); }
 #hud-pads.pulse { animation: pads-pulse 0.45s ease-out; }
@@ -282,6 +288,18 @@ h3 { color: var(--gold); margin: 14px 0 6px; letter-spacing: 0.08em; }
 @media (min-width: 2000px) {
   #hud { font-size: 1.25rem; }
   .icon-btn { font-size: 1.05rem; padding: 10px 16px; }
+}
+/* M5 portrait framing: centre the menu panel (the left-hug only
+   works in landscape), enlarge touch targets and HUD type so
+   high-resolution portrait phones stay readable. */
+@media (orientation: portrait) {
+  #menu.overlay { justify-content: center; }
+  .panel-menu { width: min(560px, 94vw); }
+  .pylon-btn { min-width: 108px; height: 76px; }
+  .pylon-btn .pylon-num { font-size: 1.5rem; }
+  .pylon-btn .pylon-pol { font-size: 0.8rem; }
+  #hud { font-size: 1.05rem; }
+  .icon-btn { font-size: 1rem; padding: 10px 14px; }
 }
 @media (max-width: 700px) {
   .panel { padding: 20px; }
