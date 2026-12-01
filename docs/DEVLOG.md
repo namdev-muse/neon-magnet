@@ -1,5 +1,18 @@
 # Neon Magnet — devlog
 
+## v0.2.0 — M2 arena craft: 12 arenas (2026-12-01)
+
+The full 12-arena set is in, each with its own pylon layout, pad tour, pit/wall routing and par score, tuned against the decision bot so clear effort strictly increases arena by arena (mean clear times 22.2s → 79.5s, toggle counts 167 → 597). Random-toggle (0/20), spam-one-pylon (0/10) and no-input bots still fail on all 12.
+
+**Arena design lessons (bot-driven, as in M1):**
+- Bot clear time is dominated by pad-to-pylon distance (settle speed), tour length, pits on tour lines (avoidance detours) and wall gaps — in that order. Pads pulled 1 unit closer to pylons halved Arena 1's clear time; corner pads and lane pits are the reliable difficulty dials.
+- The decision bot needed one navigation fix for multi-wall arenas: aim at an exit point diagonally past the gap end (along the wall AND across to the target's side) and never re-target the gap once across the wall line. The old along-wall gap point oscillated at gap thresholds. The same fix is in the in-game autopilot (menu demo).
+- Pads must sit ≥ ~3.6 units from pit centres or the bot's pit avoidance makes them unreachable; exit points must not land inside pits; a pad within 1.0 of spawn lights for free (caught by the no-input gate on Arena 10).
+- Arena 1 went back to 3 pylons: a 5-pylon teaching arena let the random-toggle bot clear 2–4/20 — the anti-slop gate caught it. Its low pads moved in to (±2.8, 6.4) so the decision bot still clears it fastest (22.2s).
+- Pars recalibrated from bot scores (par ≈ 85% of the bot's score at parTime ≈ 3.5× bot time): 3900 → 8000 across the set.
+
+Gates: smoke 154/154; decision bot clears all 12 (22.2/27.8/38.0/40.4/41.2/47.5/56.0/61.0/61.2/61.8/72.8/79.5s); random 0/20, spam 0/10, no-input fails on all 12; render check PASS; size sweep inspected by eye. The decision bot loses one charge on Arenas 6 and 10 (pit falls) — noted for M5 tuning. Live FUN playtest on a spread of arenas decides whether M2 is done.
+
 ## v0.1.1 — first live-playtest fix pass (2026-12-01)
 
 v0.1.0 went live (repo + Pages at the 06:00 milestone run) and got its first real-browser, tap-only hand playtest. Verdict: the magnet steering is genuinely fun (Arena 3 "sings"), but NOT YET FUN overall — gate entry was effectively unreachable (6/6 pads lit, never entered the gate), pad triggers felt too precise, the charges HUD showed no pips, the pale core blended into pylon tops, cycling through REPEL to OFF shoved the core, and one pit fall looked like a soft-lock. Fixes:
