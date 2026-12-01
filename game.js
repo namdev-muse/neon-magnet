@@ -1,10 +1,11 @@
-// Neon Magnet v0.3.1 — Three.js presentation layer.
+// Neon Magnet v0.4.0 — Three.js presentation layer.
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 import * as THREE from 'three';
 import {
-  VERSION, ARENAS, arenaById, createRun, startRun, toggle, step,
-  padsLit, allLit, liveScore, rankFor, recordBest, isArenaUnlocked,
+  VERSION, ARENAS, arenaById, createRun, startRun, generateEndlessArena,
+  toggle, step, padsLit, allLit, liveScore, rankFor, recordBest,
+  recordEndlessBest, isArenaUnlocked,
   defaultSave, parseSave, serializeSave,
   FEEDBACK, clamp, mulberry32, SCORE, polarityName,
 } from './physics.js';
@@ -27,6 +28,8 @@ const params = new URLSearchParams(location.search);
 const urlArena = Number(params.get('arena') || 0);
 const urlUnlock = params.get('unlock') === '1';
 const urlSeed = Number(params.get('seed') || 0);
+const urlEndless = params.get('endless') === '1';
+const urlDepth = Number(params.get('depth') || 0);
 
 // ------------------------------------------------------------------ state
 const state = {
@@ -45,6 +48,8 @@ const state = {
   readyTimer: 0,
   selectedArena: 1,
   seedCounter: 1,
+  mode: 'campaign', // 'campaign' | 'endless' (M4)
+  endless: { seed: 1, depth: 1, totalScore: 0, cleared: 0 },
 };
 const fxCounts = { toggle: 0, pad: 0, gatelocked: 0, gate: 0, gateopen: 0, pit: 0, respawn: 0, clear: 0, gameover: 0, denied: 0 };
 
@@ -993,10 +998,15 @@ function updateHud() {
   const run = state.run;
   if (!run) return;
   const arena = run.arena;
-  $('hud-arena').textContent = `Arena ${arena.id} — ${arena.name}`;
+  $('hud-arena').textContent = state.mode === 'endless'
+    ? `Endless Magnet · Depth ${state.endless.depth}`
+    : `Arena ${arena.id} — ${arena.name}`;
   $('hud-time').textContent = fmtTime(run.time);
-  // Current run state only, never a stale max (Tide lesson).
-  $('hud-score').textContent = 'Score ' + liveScore(run);
+  // Current run state only, never a stale max (Tide lesson). In
+  // endless the HUD shows the run total so far plus this depth's
+  // live score — the same number the end screens bank.
+  const banked = state.mode === 'endless' ? state.endless.totalScore : 0;
+  $('hud-score').textContent = 'Score ' + (banked + liveScore(run));
   const litNow = padsLit(run);
   const padsEl = $('hud-pads');
   padsEl.textContent = `Pads ${litNow}/${arena.pads.length}`;
@@ -1069,6 +1079,10 @@ function syncPylonButtons() {
 function startArena(id) {
   const arena = arenaById(id);
   if (!arena) return;
+  state.mode = 'campaign';
+  $('btn-next').textContent = 'Next Arena';
+  $('btn-replay').textContent = 'Play Again';
+  $('btn-retry').textContent = 'Try Again';
   state.arenaId = id;
   state.selectedArena = id;
   lastHudLit = -1;
@@ -1087,6 +1101,53 @@ function startArena(id) {
   startMusic();
   toast(arena.hint, 3);
 }
+// M4: Endless Magnet — seeded scaling depths. One fail ends the
+// run; the total score and cleared-depth count bank into the
+// endless bests. Restarting a depth regenerates the identical
+// arena (same seed + depth), so a retry is always fair.
+function depthWord(n) { return n === 1 ? 'depth' : 'depths'; }
+function startEndless(seed) {
+  state.mode = 'endless';
+  state.endless = {
+    seed: (Number.isInteger(seed) && seed > 0 ? seed : nextSeed()) >>> 0,
+    depth: 1,
+    totalScore: 0,
+    cleared: 0,
+  };
+  loadEndlessDepth(1);
+}
+function loadEndlessDepth(depth) {
+  const arena = generateEndlessArena(state.endless.seed, depth);
+  state.endless.depth = depth;
+  lastHudLit = -1;
+  lastHudCharges = -1;
+  state.run = createRun(arena, state.endless.seed);
+  state.lastDenied = null;
+  state.readyTimer = 0.6;
+  state.phase = 'playing';
+  botReset();
+  trailPts.length = 0;
+  resetScreens(null);
+  buildArenaScene(arena);
+  buildPylonButtons(arena);
+  updateHud();
+  ensureAudio();
+  startMusic();
+  toast(arena.hint, 3);
+}
+function bankEndlessBest() {
+  recordEndlessBest(save, state.endless.cleared, state.endless.totalScore);
+  persistSave();
+}
+function restartCurrent() {
+  if (state.mode === 'endless') {
+    if (state.phase === 'complete') loadEndlessDepth(state.endless.depth + 1);
+    else if (state.phase === 'gameover') startEndless(state.endless.seed);
+    else loadEndlessDepth(state.endless.depth);
+  } else {
+    startArena(state.arenaId);
+  }
+}
 function startDemo() {
   state.demoRun = startRun(1, 7);
   state.demoStep = 0;
@@ -1095,6 +1156,12 @@ function startDemo() {
   buildArenaScene(arenaById(1));
 }
 function quitToMenu() {
+  // Banking first: quitting mid-depth still keeps the endless
+  // total (cleared depths + pads lit on the unfinished depth).
+  if (state.mode === 'endless' && state.run && state.run.phase === 'playing') {
+    recordEndlessBest(save, state.endless.cleared, state.endless.totalScore + state.run.score);
+    persistSave();
+  }
   hideToast();
   if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   state.phase = 'menu';
@@ -1120,7 +1187,38 @@ function onRunEnd() {
   hideToast();
   const run = state.run;
   const arena = run.arena;
+  const endless = state.mode === 'endless';
   if (run.phase === 'won') {
+    if (endless) {
+      // Bank the depth, then reuse the complete screen as the
+      // depth-cleared beat (rank badge included — ranks work on
+      // endless arenas via their par score/time).
+      if (state.endless.depth > state.endless.cleared) {
+        state.endless.totalScore += run.score;
+        state.endless.cleared = state.endless.depth;
+      }
+      bankEndlessBest();
+      state.phase = 'complete';
+      $('complete-title').textContent = `Depth ${state.endless.depth} Cleared`;
+      $('complete-score').textContent = 'Score ' + run.score;
+      const p = run.scoreParts || { play: run.score, charges: 0, time: 0 };
+      $('complete-parts').textContent = `Play ${p.play} + Charges ${p.charges} + Time ${p.time} = ${run.score}`;
+      $('complete-detail').textContent = `Depth ${state.endless.depth} cleared in ${fmtTime(run.time)} with ${run.chargesLeft} charge${run.chargesLeft === 1 ? '' : 's'} to spare · Endless total ${state.endless.totalScore}`;
+      $('complete-best').textContent = save.endless.bestScore > 0
+        ? `Endless best: ${save.endless.bestDepth} ${depthWord(save.endless.bestDepth)} · ${save.endless.bestScore} pts` : '';
+      const rank = rankFor(run);
+      const rankEl = $('complete-rank');
+      rankEl.textContent = rank ? `RANK ${rank}` : '';
+      rankEl.className = 'complete-best complete-rank-badge' + (rank ? ` rank-${rank}` : '');
+      $('complete-rank-hint').textContent = rank === 'S'
+        ? ''
+        : `Rank S: score ${arena.parScore} or more within ${fmtTime(arena.parTime)}.`;
+      $('btn-next').classList.remove('hidden');
+      $('btn-next').textContent = 'Next Depth';
+      $('btn-replay').textContent = 'Restart Run';
+      pushScreen('complete', 'btn-next');
+      return;
+    }
     recordBest(save, arena.id, { won: true, score: run.score, time: run.time, rank: rankFor(run) });
     persistSave();
     state.phase = 'complete';
@@ -1141,6 +1239,15 @@ function onRunEnd() {
       : `Rank S: score ${arena.parScore} or more within ${fmtTime(arena.parTime)}.`;
     $('btn-next').classList.toggle('hidden', last);
     pushScreen('complete', last ? 'btn-replay' : 'btn-next');
+  } else if (endless) {
+    state.endless.totalScore += run.score; // pads banked on the loss
+    bankEndlessBest();
+    state.phase = 'gameover';
+    $('gameover-title').textContent = 'Endless Run Over';
+    $('gameover-detail').textContent = `Out of charges on depth ${state.endless.depth}. ${state.endless.cleared} ${depthWord(state.endless.cleared)} cleared · Total score ${state.endless.totalScore}.`;
+    $('gameover-best').textContent = `Endless best: ${save.endless.bestDepth} ${depthWord(save.endless.bestDepth)} · ${save.endless.bestScore} pts`;
+    $('btn-retry').textContent = 'New Run';
+    pushScreen('gameover', 'btn-retry');
   } else {
     recordBest(save, arena.id, { won: false, score: run.score, time: run.time, rank: null });
     persistSave();
@@ -1205,6 +1312,8 @@ function updateMenuLines() {
     : '';
   const next = ARENAS.find((a) => !(save.best[a.id] && save.best[a.id].rank));
   $('menu-hint').textContent = next ? `Next up: Arena ${next.id} — ${next.name}` : 'Every arena cleared. Chase the S ranks!';
+  $('menu-endless-best').textContent = save.endless && save.endless.bestScore > 0
+    ? `Endless best: ${save.endless.bestDepth} ${depthWord(save.endless.bestDepth)} · ${save.endless.bestScore} pts` : '';
 }
 
 // ------------------------------------------------------------------ input
@@ -1266,7 +1375,7 @@ function drainEvents(run) {
         trailPts.length = 0; // no streak across the arena from the pit
         break;
       case 'clear':
-        feedback('clear', w, 'ARENA CLEAR');
+        feedback('clear', w, state.mode === 'endless' ? 'DEPTH CLEAR' : 'ARENA CLEAR');
         break;
       case 'gameover':
         feedback('gameover', w);
@@ -1454,6 +1563,7 @@ function press(id, fn) {
 }
 function wireUi() {
   press('btn-play', () => startArena(state.selectedArena));
+  press('btn-endless', () => startEndless());
   press('btn-arenas', () => { renderArenaCards(); pushScreen('arenas', 'btn-arenas-back'); });
   press('btn-arenas-back', () => popScreen('btn-play'));
   press('btn-howto', () => pushScreen('howto', 'btn-howto-close'));
@@ -1462,12 +1572,21 @@ function wireUi() {
   press('btn-settings-close', () => popScreen('btn-play'));
   press('btn-pause', () => pauseGame());
   press('btn-resume', () => resumeGame());
-  press('btn-restart', () => { resumeGame(); startArena(state.arenaId); });
+  press('btn-restart', () => { resumeGame(); restartCurrent(); });
   press('btn-quit', () => quitToMenu());
-  press('btn-next', () => startArena(Math.min(ARENAS.length, state.arenaId + 1)));
-  press('btn-replay', () => startArena(state.arenaId));
+  press('btn-next', () => {
+    if (state.mode === 'endless') loadEndlessDepth(state.endless.depth + 1);
+    else startArena(Math.min(ARENAS.length, state.arenaId + 1));
+  });
+  press('btn-replay', () => {
+    if (state.mode === 'endless') startEndless(state.endless.seed);
+    else startArena(state.arenaId);
+  });
   press('btn-menu-complete', () => quitToMenu());
-  press('btn-retry', () => startArena(state.arenaId));
+  press('btn-retry', () => {
+    if (state.mode === 'endless') startEndless(state.endless.seed);
+    else startArena(state.arenaId);
+  });
   press('btn-menu-over', () => quitToMenu());
 
   document.addEventListener('keydown', (e) => {
@@ -1482,12 +1601,12 @@ function wireUi() {
     // R restarts the current arena from play and from the
     // complete / game-over screens.
     if (key === 'r' && (state.phase === 'playing' || state.phase === 'complete' || state.phase === 'gameover')) {
-      startArena(state.arenaId);
+      restartCurrent();
       return;
     }
     if (state.phase !== 'playing') return;
     if (key >= '1' && key <= '6') { e.preventDefault(); doToggle(Number(key) - 1); }
-    else if (key === 'r') { startArena(state.arenaId); }
+    else if (key === 'r') { restartCurrent(); }
     else if (key === 'p') { pauseGame(); }
     else if (key === 'm') { setMuted(!settings.muted); }
   });
@@ -1517,6 +1636,10 @@ function info() {
     demoStep: state.demoStep,
     arenaSpanFrac: arenaSpanFrac(),
     autopilot: state.autopilot,
+    mode: state.mode,
+    depth: state.mode === 'endless' ? state.endless.depth : null,
+    endlessTotal: state.mode === 'endless' ? state.endless.totalScore : null,
+    endlessBest: save.endless ? { ...save.endless } : null,
   };
 }
 
@@ -1529,6 +1652,14 @@ window.__game = {
   info,
   toggle: (i) => doToggle(i),
   startArena: (id) => startArena(id),
+  startEndless: (seed) => startEndless(seed),
+  endlessInfo: () => ({
+    seed: state.endless.seed,
+    depth: state.endless.depth,
+    totalScore: state.endless.totalScore,
+    cleared: state.endless.cleared,
+    best: save.endless ? { ...save.endless } : null,
+  }),
   autopilot: (on) => { state.autopilot = !!on; },
   pause: () => pauseGame(),
   resume: () => resumeGame(),
@@ -1551,7 +1682,11 @@ wireSettings();
 wireUi();
 renderArenaCards();
 updateMenuLines();
-if (urlArena >= 1 && urlArena <= ARENAS.length) {
+if (urlEndless) {
+  // Playtest path (not in the player UI): ?endless=1&seed=N&depth=N
+  startEndless(urlSeed > 0 ? urlSeed : undefined);
+  if (urlDepth > 1) loadEndlessDepth(urlDepth);
+} else if (urlArena >= 1 && urlArena <= ARENAS.length) {
   startArena(urlArena);
 } else {
   resetScreens('menu');

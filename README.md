@@ -2,7 +2,7 @@
 
 A 3D neon magnetism puzzle built with Three.js. A metal core rests on a neon arena floor. Tap magnet pylons to cycle their polarity — attract pulls the core, repel pushes it away. Light every energy pad, then route the core into the gate before the void pits drain your charges. Momentum management is the skill.
 
-**Status: v0.3.0 — M3 feel & juice, live.** Play it: https://namdev-muse.github.io/neon-magnet/ — 12 hand-crafted arenas in a bot-verified difficulty curve, with the full loop: live 3D menu, screen stack, HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, settings, FPS guard, and bot-verified sim rules. v0.3.0 is the feel pass (physics frozen — the M2 difficulty curve is unchanged): field-line rings + force beams show each pylon's current pull/push, tall pad beacons keep unlit pads readable behind pylon posts, the core stretches with speed, sparks while moving and flashes white when stuck against a post, toggle sounds are polarity-audible (attract rises, repel falls, off clicks), the gate opening gets its own beat, and losing a charge flashes the HUD pips.
+**Status: v0.4.0 — M4 progression & depth, live.** Play it: https://namdev-muse.github.io/neon-magnet/ — 12 hand-crafted arenas in a bot-verified difficulty curve, plus **Endless Magnet**: seeded depths that ride the arena curve and keep going (mirror-flipped fields, extra void pits on deeper loops, one fail ends the run, best depth + total score saved). Full loop: live 3D menu, screen stack, HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, per-arena S/A/B clear ranks, settings, FPS guard, and bot-verified sim rules. Physics stays frozen since M2 — the difficulty curve is unchanged; v0.3.x added the feel pass (field-line rings + force beams with pull/push chevrons, pad beacons, core stretch/sparks/stuck flash, polarity-audible toggle SFX, gate-open beat, charge-loss HUD pulse).
 
 ![Menu](docs/screenshots/menu-1280x720.png)
 ![Gameplay](docs/screenshots/gameplay-1280x720.png)
@@ -14,6 +14,7 @@ A 3D neon magnetism puzzle built with Three.js. A metal core rests on a neon are
 - **Gate**: once every pad is lit, the gate opens. Route the core into it to clear the arena.
 - **Void pits**: cost a charge and send the core back to spawn (pads stay lit). Lose every charge and the arena fails.
 - Score: pads 500, gate 1000, plus 500 per charge remaining and a time bonus on the clear. Best score and rank (S/A/B) are saved per arena; clearing unlocks the next.
+- **Endless Magnet**: seeded depths climb the 12-arena curve (mirror-flipped variants), then loop with extra void pits and rising par. One failed depth ends the run; pads banked on the loss still count. Best depth + total score saved.
 
 ## Arenas (M2 — 12 arenas)
 
@@ -49,10 +50,11 @@ A 3D neon magnetism puzzle built with Three.js. A metal core rests on a neon are
 
 ```sh
 npm test            # smoke + bot gates
-npm run smoke       # sim rules (154 checks)
+npm run smoke       # sim rules (172 checks)
 npm run bot         # anti-slop gates: decision bot clears all 12 arenas with
-                    # strictly increasing clear times; no-input /
-                    # random-toggle / spam-one-pylon bots fail
+                    # strictly increasing clear times + endless depths 1-8
+                    # and loop depths 13-16; no-input / random-toggle /
+                    # spam-one-pylon bots fail
 npm run render-check  # headless Chromium: menu, toggle moves core on screen,
                       # autopilot clears, FPS guard, portrait, zero errors
 npm run screenshots   # size sweep 1280x720 / 2560x1080 / 1080x2340
@@ -62,6 +64,7 @@ npm run serve         # local server on port 8946
 ## Playtest path (not in the player UI)
 
 - `?arena=N` jumps straight into arena N; `?unlock=1` unlocks all arenas; `?seed=N` fixes the run seed.
+- `?endless=1&seed=N&depth=N` starts Endless Magnet at a fixed seed/depth.
 
 ## License
 

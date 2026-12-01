@@ -1,4 +1,4 @@
-// Neon Magnet v0.3.1 — pure simulation core (no DOM, no Three.js).
+// Neon Magnet v0.4.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon magnetism puzzle: a metal core (orb) rests on a neon
 // arena floor. Fixed magnet pylons each have a polarity: attract /
@@ -27,7 +27,7 @@
 // the sim has no randomness of its own, so identical
 // (arena, seed, inputs) always produce identical runs.
 
-export const VERSION = '0.3.1';
+export const VERSION = '0.4.0';
 
 // ---------------------------------------------------------------- helpers
 export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -457,6 +457,89 @@ export function arenaById(id) {
   return ARENAS.find((a) => a.id === id) || null;
 }
 
+// ---------------------------------------------------------------- endless
+// M4: Endless Magnet — seeded scaling depths. Each depth is a
+// seeded variant of one of the 12 hand-crafted campaign arenas
+// (depth 1-12 ride the bot-verified difficulty curve in order;
+// deeper loops replay the curve with extra void pits): the layout
+// is mirror-flipped by the seed (and gains extra void pits on
+// deeper loops), so depths are deterministic per (seed, depth)
+// yet never identical to the campaign run. Free-form procedural layouts were tried first and
+// rejected by the bot gates — generated fields kept trapping
+// routing in ways the hand-tuned arenas never do (M4 tuning log) —
+// so endless inherits clearability from proven layouts instead of
+// hoping for it. One fail (all charges lost) ends the run; cleared
+// depths + total score bank into the endless bests.
+export const ENDLESS_ACCENTS = ['#22e6ff', '#ff3df0', '#b26bff', '#ffb02e', '#3dff8f', '#ff5d5d', '#4d7cff', '#ffe93d'];
+
+export function generateEndlessArena(seed, depth) {
+  const d = Math.max(1, Math.floor(depth) || 1);
+  const rng = mulberry32((Math.imul((seed >>> 0) + 1, 2654435761) + Math.imul(d, 40503)) >>> 0);
+  const jit = (amt) => (rng() * 2 - 1) * amt;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const loop = Math.floor((d - 1) / ARENAS.length);
+  const template = ARENAS[(d - 1) % ARENAS.length];
+  const mirror = rng() < 0.5 ? -1 : 1;
+  const mx = (x) => x * mirror;
+
+  // Mirror only, NO positional jitter: the campaign layouts are
+  // tuned to thin bot margins (M2/M3), and even +-0.25 jitter
+  // re-routes the decision bot into hover traps (M4 tuning log).
+  // A mirror flip preserves every distance exactly, so a depth
+  // inherits its template's verified clearability bit-for-bit.
+  const spawn = { x: mx(template.spawn.x), y: template.spawn.y };
+  const gate = { x: mx(template.gate.x), y: template.gate.y };
+  const pylons = template.pylons.map((p) => ({ x: mx(p.x), y: p.y }));
+  const pads = template.pads.map((p) => ({ x: mx(p.x), y: p.y }));
+  const pits = template.pits.map((p) => ({ x: mx(p.x), y: p.y, r: p.r }));
+  // Interior walls (template walls minus the shared shell), mirrored.
+  const shell = shellWalls();
+  const isShell = (w) => shell.some((s) => s.x1 === w.x1 && s.y1 === w.y1 && s.x2 === w.x2 && s.y2 === w.y2);
+  const walls = template.walls.filter((w) => !isShell(w)).map((w) => ({
+    x1: mx(w.x1), y1: w.y1, x2: mx(w.x2), y2: w.y2,
+  }));
+  const wallYs = [...new Set(walls.map((w) => w.y1))];
+  // Deeper loops add void pits at strictly-clear spots.
+  const extraPits = Math.min(3, loop);
+  if (extraPits > 0) {
+    const pool = [];
+    for (let y = 3.5; y <= 15; y += 1.4) {
+      for (let x = -4.8; x <= 4.9; x += 1.4) pool.push({ x: x + jit(0.3), y: y + jit(0.3) });
+    }
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    let added = 0;
+    for (const s of pool) {
+      if (added >= extraPits) break;
+      const r = 1.05 + rng() * 0.2;
+      if (dist(s, spawn) < 3.5 || dist(s, gate) < 3.0) continue;
+      if (pylons.some((p) => dist(p, s) < 2.4)) continue;
+      if (pads.some((p) => dist(p, s) < r + 2.2)) continue;
+      if (pits.some((p) => dist(p, s) < 3.0)) continue;
+      if (wallYs.some((wy) => Math.abs(s.y - wy) < 2.0)) continue;
+      pits.push({ x: clamp(s.x, -5, 5), y: clamp(s.y, 2.5, 16), r });
+      added++;
+    }
+  }
+
+  const arena = parseArena({
+    id: 'E' + d,
+    name: 'Depth ' + d,
+    hint: d === 1
+      ? 'Endless Magnet — clear depths to climb. One failed depth ends the run; every depth is a harder field than the last.'
+      : `Endless depth ${d} — light every pad, then the gate. The deeper you go, the denser the field.`,
+    accent: ENDLESS_ACCENTS[(d - 1) % ENDLESS_ACCENTS.length],
+    charges: template.charges,
+    parScore: template.parScore + loop * 500,
+    parTime: template.parTime,
+    spawn, gate, pylons, pads, pits, walls,
+  });
+  arena.endless = true;
+  arena.seed = seed >>> 0;
+  arena.depth = d;
+  arena.templateId = template.id;
+  return arena;
+}
+
 // ---------------------------------------------------------------- run state
 export function createRun(arena, seed = 1) {
   return {
@@ -709,6 +792,7 @@ export function defaultSave() {
     version: 1,
     unlocked: 1,
     best: {},
+    endless: { bestDepth: 0, bestScore: 0 }, // M4: Endless Magnet bests (depths cleared, total score)
     settings: {
       volume: 60,
       shake: 100,
@@ -739,6 +823,12 @@ export function parseSave(text) {
         }
       }
     }
+    if (data.endless && typeof data.endless === 'object') {
+      base.endless = {
+        bestDepth: Number.isInteger(data.endless.bestDepth) && data.endless.bestDepth > 0 ? data.endless.bestDepth : 0,
+        bestScore: Number.isInteger(data.endless.bestScore) && data.endless.bestScore > 0 ? data.endless.bestScore : 0,
+      };
+    }
     if (data.settings && typeof data.settings === 'object') {
       Object.assign(base.settings, data.settings);
     }
@@ -761,6 +851,15 @@ export function recordBest(save, arenaId, result) {
 
 export function isArenaUnlocked(save, arenaId) {
   return arenaId <= (save.unlocked || 1);
+}
+
+// M4: bank an Endless Magnet run's cleared depths + total score
+// (max-only, so banking twice — end screen, then quit — is harmless).
+export function recordEndlessBest(save, depthsCleared, totalScore) {
+  if (!save.endless) save.endless = { bestDepth: 0, bestScore: 0 };
+  if (depthsCleared > save.endless.bestDepth) save.endless.bestDepth = depthsCleared;
+  if (totalScore > save.endless.bestScore) save.endless.bestScore = totalScore;
+  return save;
 }
 
 // ---------------------------------------------------------------- feedback tiers
