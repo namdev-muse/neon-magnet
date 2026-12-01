@@ -2,7 +2,7 @@
 
 A 3D neon magnetism puzzle built with Three.js. A metal core rests on a neon arena floor. Tap magnet pylons to cycle their polarity — attract pulls the core, repel pushes it away. Light every energy pad, then route the core into the gate before the void pits drain your charges. Momentum management is the skill.
 
-**Status: v0.1.1 — M1 core, live.** Play it: https://namdev-muse.github.io/neon-magnet/ — 3 hand-crafted arenas with the full loop: live 3D menu, screen stack, HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, settings, FPS guard, and bot-verified sim rules. v0.1.1 is the first live-playtest fix pass: bigger pad/gate sensors, the Crown Field gate moved into its gap mouth, field spin-up ramp, visible charge pips, a gold core with a glow ring, and crash-proof event draining.
+**Status: v0.2.0 — M2 arena craft, live.** Play it: https://namdev-muse.github.io/neon-magnet/ — 12 hand-crafted arenas in a bot-verified difficulty curve, with the full loop: live 3D menu, screen stack, HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, settings, FPS guard, and bot-verified sim rules. v0.2.0 expands the M1 core (3 arenas) to the full 12-arena set: every arena has its own pylon layout, pad tour, pit/wall routing and par, tuned so the decision bot's clear effort strictly increases arena by arena (22s → 80s) while random-toggle, spam-one-pylon and no-input bots still fail everywhere.
 
 ![Menu](docs/screenshots/menu-1280x720.png)
 ![Gameplay](docs/screenshots/gameplay-1280x720.png)
@@ -15,13 +15,22 @@ A 3D neon magnetism puzzle built with Three.js. A metal core rests on a neon are
 - **Void pits**: cost a charge and send the core back to spawn (pads stay lit). Lose every charge and the arena fails.
 - Score: pads 500, gate 1000, plus 500 per charge remaining and a time bonus on the clear. Best score and rank (S/A/B) are saved per arena; clearing unlocks the next.
 
-## Arenas (M1 — 3 arenas)
+## Arenas (M2 — 12 arenas)
 
 | # | Arena | Pads | Charges | Par score | Identity |
 |---|-------|------|---------|-----------|----------|
-| 1 | First Pull | 3 | 3 | 4000 | Teaching arena — first pad on the pull-up line, one wall with an east gap |
-| 2 | Cross Currents | 4 | 3 | 7000 | Two void pits and a west-gap wall force routing |
-| 3 | The Crown Field | 6 | 3 | 10000 | Ring of 6 pylons, 3 pits, gate behind a centre-gap wall |
+| 1 | First Pull | 3 | 3 | 3900 | Teaching arena — first pad on the pull-up line, one wall with an east gap |
+| 2 | Cross Currents | 4 | 3 | 4400 | Centre pit and a west-gap wall force routing |
+| 3 | The Crown Field | 6 | 3 | 5500 | Ring of 6 pylons, 3 pits, gate behind a centre-gap wall |
+| 4 | Slingshot Row | 6 | 3 | 5600 | Pylon rows + centre post, lane pits, east-gap wall |
+| 5 | Twin Wells | 7 | 3 | 6000 | Twin centre wells guard the middle lanes |
+| 6 | The Gauntlet | 6 | 3 | 6100 | Two staggered walls: east gap, then west gap |
+| 7 | Orbit Ring | 7 | 3 | 6300 | Corner pads orbit outside the pylon ring |
+| 8 | Crossfire Deep | 7 | 3 | 6400 | Pylon grid over deep lanes, centre-gap wall |
+| 9 | Void Garden | 7 | 3 | 6500 | Pads grow between six pits — short hops only |
+| 10 | Serpent Bands | 8 | 3 | 6600 | Pad bands above/below one long wall, corner gate |
+| 11 | Magnet Storm | 9 | 3 | 7500 | Three centre-gap wall lines, storm-lane pads |
+| 12 | The Apex Field | 10 | 3 | 8000 | Everything at once: ring, pit lanes, three wall lines |
 
 ## Design rules
 
@@ -40,9 +49,10 @@ A 3D neon magnetism puzzle built with Three.js. A metal core rests on a neon are
 
 ```sh
 npm test            # smoke + bot gates
-npm run smoke       # sim rules (82 checks)
-npm run bot         # anti-slop gates: decision bot clears all 3 arenas;
-                    # no-input / random-toggle / spam-one-pylon bots fail
+npm run smoke       # sim rules (154 checks)
+npm run bot         # anti-slop gates: decision bot clears all 12 arenas with
+                    # strictly increasing clear times; no-input /
+                    # random-toggle / spam-one-pylon bots fail
 npm run render-check  # headless Chromium: menu, toggle moves core on screen,
                       # autopilot clears, FPS guard, portrait, zero errors
 npm run screenshots   # size sweep 1280x720 / 2560x1080 / 1080x2340

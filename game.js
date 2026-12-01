@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.1 — Three.js presentation layer.
+// Neon Magnet v0.2.0 — Three.js presentation layer.
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 import * as THREE from 'three';
@@ -712,10 +712,18 @@ function botTarget(run) {
         const cost = Math.hypot(e.x - orb.x, e.y - orb.y) + Math.hypot(e.x - target.x, e.y - target.y);
         if (cost < bestCost) { bestCost = cost; best = e; }
       }
+      // Exit point diagonally past the gap end (along the wall AND
+      // across to the target's side) so the core rounds the corner;
+      // once across the wall line, head for the real target. (M2 —
+      // mirrors tests/bot.js.)
       const dx = best.x - mid.x, dy = best.y - mid.y;
       const len = Math.hypot(dx, dy) || 1;
-      const gap = { x: best.x + (dx / len) * 0.9, y: best.y + (dy / len) * 0.9 };
-      if (Math.hypot(orb.x - gap.x, orb.y - gap.y) < 1.1) return target;
+      const ax = dx / len, ay = dy / len;
+      let nx = -ay, ny = ax;
+      if ((target.x - best.x) * nx + (target.y - best.y) * ny < 0) { nx = -nx; ny = -ny; }
+      if ((orb.x - mid.x) * nx + (orb.y - mid.y) * ny > 0) return target;
+      const gap = { x: best.x + ax * 1.3 + nx * 1.3, y: best.y + ay * 1.3 + ny * 1.3 };
+      if (Math.hypot(orb.x - gap.x, orb.y - gap.y) < 0.9) return target;
       return gap;
     }
   }

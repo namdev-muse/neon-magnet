@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.1 — pure simulation core (no DOM, no Three.js).
+// Neon Magnet v0.2.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon magnetism puzzle: a metal core (orb) rests on a neon
 // arena floor. Fixed magnet pylons each have a polarity: attract /
@@ -27,7 +27,7 @@
 // the sim has no randomness of its own, so identical
 // (arena, seed, inputs) always produce identical runs.
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 
 // ---------------------------------------------------------------- helpers
 export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -113,16 +113,16 @@ export const ARENAS = [
     hint: 'Tap a pylon to cycle it: attract (cyan) pulls the core, repel (magenta) pushes it away. Light every pad, then reach the gate.',
     accent: '#22e6ff',
     charges: 3,
-    parScore: 4000,
-    parTime: 120,
+    parScore: 3900,
+    parTime: 90,
     spawn: { x: 0, y: 16.5 },
     gate: { x: 0, y: 1.8 },
     pylons: [
-      { x: -3.2, y: 11 }, { x: 3.2, y: 11 }, { x: 0, y: 5.5 },
+      { x: -2.8, y: 12 }, { x: 2.8, y: 12 }, { x: 0, y: 5.5 },
     ],
     pads: [
       { x: 0, y: 13.8 },   // first pad on the natural pull-up line
-      { x: -4.2, y: 4.9 }, { x: 4.2, y: 4.9 },
+      { x: -2.8, y: 6.4 }, { x: 2.8, y: 6.4 },
     ],
     pits: [],
     walls: [
@@ -136,18 +136,18 @@ export const ARENAS = [
     hint: 'Void pits cost a charge. Route around them — the wall only opens at its gap.',
     accent: '#ff3df0',
     charges: 3,
-    parScore: 7000,
-    parTime: 180,
+    parScore: 4400,
+    parTime: 100,
     spawn: { x: 0, y: 16.5 },
     gate: { x: -3.5, y: 1.8 },
     pylons: [
       { x: -4, y: 13 }, { x: 4, y: 13 }, { x: -4, y: 6 }, { x: 4, y: 6 }, { x: 0, y: 9.5 },
     ],
     pads: [
-      { x: -3.5, y: 10 }, { x: 3.5, y: 10 }, { x: 0, y: 4 }, { x: -3.5, y: 13.8 },
+      { x: -3.5, y: 10 }, { x: 3.5, y: 10 }, { x: 0, y: 4.8 }, { x: -3.5, y: 13.8 },
     ],
     pits: [
-      { x: 0, y: 11.5, r: 1.4 }, { x: 0, y: 6.8, r: 1.4 },
+      { x: 0, y: 11.5, r: 1.2 },
     ],
     walls: [
       // horizontal wall with a west gap — forces routing
@@ -160,8 +160,8 @@ export const ARENAS = [
     hint: 'A ring of pylons guards the crown gate. Thread the centre gap and mind the pits.',
     accent: '#b26bff',
     charges: 3,
-    parScore: 10000,
-    parTime: 240,
+    parScore: 5500,
+    parTime: 140,
     spawn: { x: 0, y: 16.5 },
     gate: { x: 0, y: 2.6 },   // in the gate-wall gap mouth: rolling through the gap enters
     pylons: [
@@ -171,17 +171,284 @@ export const ARENAS = [
     ],
     pads: [
       { x: 0, y: 13.5 },
-      { x: -3.4, y: 10.2 }, { x: 3.4, y: 10.2 },
-      { x: -3.4, y: 5.8 }, { x: 3.4, y: 5.8 },
+      { x: -3.6, y: 10.2 }, { x: 3.6, y: 10.2 },
+      { x: -3.6, y: 5.8 }, { x: 3.6, y: 5.8 },
       { x: 0, y: 8.8 },
     ],
     pits: [
-      { x: -1.8, y: 11.8, r: 1.25 }, { x: 1.8, y: 11.8, r: 1.25 }, { x: 0, y: 6.2, r: 1.35 },
+      { x: -1.8, y: 11.8, r: 1.3 }, { x: 1.8, y: 11.8, r: 1.3 }, { x: 0, y: 6.2, r: 1.45 },
     ],
     walls: [
       // gate wall with a centre gap
-      { x1: -6, y1: 3.1, x2: -1.3, y2: 3.1 },
-      { x1: 1.3, y1: 3.1, x2: 6, y2: 3.1 },
+      { x1: -6, y1: 3.1, x2: -1.8, y2: 3.1 },
+      { x1: 1.8, y1: 3.1, x2: 6, y2: 3.1 },
+    ],
+  }),
+  parseArena({
+    id: 4,
+    name: 'Slingshot Row',
+    hint: 'Two pylon rows and a centre post: slingshot across the lanes, mind the centre pits.',
+    accent: '#ffb02e',
+    charges: 3,
+    parScore: 5600,
+    parTime: 150,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 0, y: 1.8 },
+    pylons: [
+      { x: -3.4, y: 13.5 }, { x: 3.4, y: 13.5 }, { x: -3.4, y: 7.5 }, { x: 3.4, y: 7.5 }, { x: 0, y: 9 },
+    ],
+    pads: [
+      { x: 0, y: 15.2 }, { x: -4.6, y: 11 }, { x: 4.6, y: 11 },
+      { x: -4.6, y: 4 }, { x: 4.6, y: 4 }, { x: 0, y: 3.2 },
+    ],
+    pits: [
+      { x: 0, y: 11.6, r: 1.2 }, { x: 0, y: 7.5, r: 1.3 },
+      { x: -4.6, y: 7.5, r: 1.0 }, { x: 4.6, y: 7.5, r: 1.0 },
+    ],
+    walls: [
+      // east-gap wall across the middle
+      { x1: -6, y1: 8.8, x2: 3, y2: 8.8 },
+    ],
+  }),
+  parseArena({
+    id: 5,
+    name: 'Twin Wells',
+    hint: 'Twin pits guard the middle lanes. Brake with repel before you drift into a well.',
+    accent: '#3dff8f',
+    charges: 3,
+    parScore: 6000,
+    parTime: 150,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 0, y: 2.6 },
+    pylons: [
+      { x: -4.2, y: 12.5 }, { x: 4.2, y: 12.5 },
+      { x: -4.6, y: 7.5 }, { x: 4.6, y: 7.5 },
+      { x: -3.2, y: 4.2 }, { x: 3.2, y: 4.2 },
+    ],
+    pads: [
+      { x: -2.2, y: 15.6 }, { x: 2.2, y: 15.6 },
+      { x: -4.8, y: 11.2 }, { x: 4.8, y: 11.2 },
+      { x: -4.8, y: 5 }, { x: 4.8, y: 5 },
+      { x: 0, y: 3.9 },
+    ],
+    pits: [
+      { x: 0, y: 11.2, r: 1.1 }, { x: 0, y: 7, r: 1.3 }, { x: 0, y: 8.8, r: 1.2 },
+      { x: -5, y: 7.8, r: 0.9 }, { x: 5, y: 7.8, r: 0.9 },
+    ],
+    walls: [
+      { x1: -6, y1: 3.1, x2: -1.0, y2: 3.1 },
+      { x1: 1.0, y1: 3.1, x2: 6, y2: 3.1 },
+    ],
+  }),
+  parseArena({
+    id: 6,
+    name: 'The Gauntlet',
+    hint: 'Two staggered walls: west gap, then east gap. Work them in order.',
+    accent: '#ff5d5d',
+    charges: 3,
+    parScore: 6100,
+    parTime: 170,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: -4, y: 1.8 },
+    pylons: [
+      { x: -4, y: 14 }, { x: 4, y: 14 }, { x: 0, y: 9.5 }, { x: -4, y: 4.5 }, { x: 4, y: 4.5 },
+    ],
+    pads: [
+      { x: -4.8, y: 16.2 }, { x: 4.8, y: 16.2 },
+      { x: -4.8, y: 11.8 }, { x: 4.8, y: 11.8 },
+      { x: -4.8, y: 6.8 }, { x: 4.8, y: 6.8 },
+    ],
+    pits: [
+      { x: 0, y: 12.5, r: 1.35 }, { x: 0, y: 3.8, r: 1.15 },
+    ],
+    walls: [
+      { x1: -6, y1: 10.8, x2: 2.5, y2: 10.8 },
+      { x1: -2.5, y1: 5.8, x2: 6, y2: 5.8 },
+    ],
+  }),
+  parseArena({
+    id: 7,
+    name: 'Orbit Ring',
+    hint: 'Pads orbit outside the ring. Swing wide, then dive for the centre.',
+    accent: '#4d7cff',
+    charges: 3,
+    parScore: 6300,
+    parTime: 200,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 0, y: 1.9 },
+    pylons: [
+      { x: -4.2, y: 13 }, { x: 4.2, y: 13 },
+      { x: -4.6, y: 9.5 }, { x: 4.6, y: 9.5 },
+      { x: -4.2, y: 6 }, { x: 4.2, y: 6 },
+    ],
+    pads: [
+      { x: -5, y: 16 }, { x: 5, y: 16 },
+      { x: -5, y: 3 }, { x: 5, y: 3 },
+      { x: 0, y: 9.5 }, { x: 0, y: 13.8 }, { x: 0, y: 6.2 },
+    ],
+    pits: [
+      { x: -3, y: 12, r: 1.0 }, { x: 3, y: 12, r: 1.0 },
+      { x: -3, y: 7, r: 1.0 }, { x: 3, y: 7, r: 1.0 },
+    ],
+    walls: [
+      { x1: -6, y1: 2.6, x2: -1.3, y2: 2.6 },
+      { x1: 1.3, y1: 2.6, x2: 6, y2: 2.6 },
+    ],
+  }),
+  parseArena({
+    id: 8,
+    name: 'Crossfire Deep',
+    hint: 'A grid of pylons over deep lanes. Pick a lane and commit.',
+    accent: '#ffe93d',
+    charges: 3,
+    parScore: 6400,
+    parTime: 220,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 0, y: 1.8 },
+    pylons: [
+      { x: -4, y: 14 }, { x: 0, y: 14 }, { x: 4, y: 14 },
+      { x: -4, y: 8 }, { x: 0, y: 8 }, { x: 4, y: 8 },
+    ],
+    pads: [
+      { x: -3.2, y: 11.5 }, { x: 3.2, y: 11.5 },
+      { x: -4.8, y: 5 }, { x: 4.8, y: 5 },
+      { x: 0, y: 3.4 }, { x: -5, y: 16.4 }, { x: 5, y: 16.4 },
+    ],
+    pits: [
+      { x: -4.8, y: 11, r: 1.2 }, { x: 4.8, y: 11, r: 1.2 },
+      { x: 0, y: 6.8, r: 1.2 }, { x: 0, y: 14.6, r: 1.0 },
+    ],
+    walls: [
+      { x1: -6, y1: 9.8, x2: -2, y2: 9.8 },
+      { x1: 2, y1: 9.8, x2: 6, y2: 9.8 },
+    ],
+  }),
+  parseArena({
+    id: 9,
+    name: 'Void Garden',
+    hint: 'Pads grow between pits. Short hops, soft landings — never build speed here.',
+    accent: '#2effd5',
+    charges: 3,
+    parScore: 6500,
+    parTime: 220,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: -5, y: 1.6 },
+    pylons: [
+      { x: -3.8, y: 14.5 }, { x: 3.8, y: 14.5 },
+      { x: -3.8, y: 9.5 }, { x: 3.8, y: 9.5 },
+      { x: 0, y: 6 }, { x: 0, y: 12 },
+    ],
+    pads: [
+      { x: -4.8, y: 16 }, { x: 4.8, y: 16 },
+      { x: -4.8, y: 10.4 }, { x: 4.8, y: 10.4 },
+      { x: -4.8, y: 4 }, { x: 4.8, y: 4 }, { x: 0, y: 2.8 },
+    ],
+    pits: [
+      { x: 0, y: 12.2, r: 1.2 }, { x: 0, y: 6.2, r: 1.4 },
+      { x: -2.2, y: 13.5, r: 1.0 }, { x: 2.2, y: 13.5, r: 1.0 },
+      { x: -4.8, y: 7.2, r: 1.1 }, { x: 4.8, y: 7.2, r: 1.1 },
+    ],
+    walls: [
+      { x1: -6, y1: 8.6, x2: -2, y2: 8.6 },
+      { x1: 2, y1: 8.6, x2: 6, y2: 8.6 },
+    ],
+  }),
+  parseArena({
+    id: 10,
+    name: 'Serpent Bands',
+    hint: 'Bands of pads above and below the wall. Cross at the east gap, then sweep the low band.',
+    accent: '#ff7a3d',
+    charges: 3,
+    parScore: 6600,
+    parTime: 260,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 4.5, y: 1.8 },
+    pylons: [
+      { x: -3.6, y: 14 }, { x: 3.6, y: 14 },
+      { x: -3.6, y: 8.5 }, { x: 3.6, y: 8.5 },
+      { x: 0, y: 10 },
+    ],
+    pads: [
+      { x: 0, y: 15.2 },
+      { x: -5.1, y: 12 }, { x: 5.1, y: 12 },
+      { x: -5.1, y: 5.6 }, { x: 5.1, y: 5.6 },
+      { x: -3.4, y: 2.6 }, { x: 3.4, y: 2.6 }, { x: 0, y: 4 },
+    ],
+    pits: [
+      { x: 0, y: 12.4, r: 1.1 }, { x: 0, y: 7.8, r: 1.2 },
+      { x: -5, y: 8.8, r: 0.9 }, { x: 5, y: 8.8, r: 0.9 },
+    ],
+    walls: [
+      { x1: -6, y1: 9.2, x2: 2.5, y2: 9.2 },
+    ],
+  }),
+  parseArena({
+    id: 11,
+    name: 'Magnet Storm',
+    hint: 'Seven pads in the storm lanes. Chain the side pylons and ride the centre gap.',
+    accent: '#c6ff3d',
+    charges: 3,
+    parScore: 7500,
+    parTime: 260,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 0, y: 2.6 },
+    pylons: [
+      { x: -3.8, y: 15.5 }, { x: 3.8, y: 15.5 },
+      { x: -3.8, y: 10 }, { x: 3.8, y: 10 },
+      { x: -3.8, y: 5 }, { x: 3.8, y: 5 },
+    ],
+    pads: [
+      { x: -4.2, y: 14.6 }, { x: 4.2, y: 14.6 },
+      { x: -4.2, y: 8.8 }, { x: 4.2, y: 8.8 },
+      { x: -4.2, y: 3.8 }, { x: 4.2, y: 3.8 },
+      { x: 0, y: 6.2 }, { x: -4.8, y: 6.5 }, { x: 4.8, y: 6.5 },
+    ],
+    pits: [
+      { x: -5, y: 12, r: 0.95 }, { x: 5, y: 12, r: 0.95 },
+      { x: 0, y: 1.2, r: 1.0 },
+    ],
+    walls: [
+      { x1: -6, y1: 12.2, x2: -1.5, y2: 12.2 },
+      { x1: 1.5, y1: 12.2, x2: 6, y2: 12.2 },
+      { x1: -6, y1: 7.2, x2: -1.5, y2: 7.2 },
+      { x1: 1.5, y1: 7.2, x2: 6, y2: 7.2 },
+      { x1: -6, y1: 3.2, x2: -1.2, y2: 3.2 },
+      { x1: 1.2, y1: 3.2, x2: 6, y2: 3.2 },
+    ],
+  }),
+  parseArena({
+    id: 12,
+    name: 'The Apex Field',
+    hint: 'Every lesson at once: ring control, pit lanes, gap threading. The apex gate waits.',
+    accent: '#ff3d7a',
+    charges: 3,
+    parScore: 8000,
+    parTime: 280,
+    spawn: { x: 0, y: 16.5 },
+    gate: { x: 0, y: 2.2 },
+    pylons: [
+      { x: -4.5, y: 13.5 }, { x: 4.5, y: 13.5 },
+      { x: -4.8, y: 8.5 }, { x: 4.8, y: 8.5 },
+      { x: -3.6, y: 4.2 }, { x: 3.6, y: 4.2 },
+    ],
+    pads: [
+      { x: 0, y: 15.3 },
+      { x: -5.3, y: 11.8 }, { x: 5.3, y: 11.8 },
+      { x: 0, y: 10.8 }, { x: 0, y: 13 },
+      { x: -5.1, y: 5.8 }, { x: 5.1, y: 5.8 },
+      { x: 0, y: 5.5 },
+      { x: -2.2, y: 2.4 }, { x: 2.2, y: 2.4 },
+    ],
+    pits: [
+      { x: -2.5, y: 8.5, r: 1.15 }, { x: 2.5, y: 8.5, r: 1.15 },
+    ],
+    walls: [
+      { x1: -6, y1: 9.5, x2: -1.5, y2: 9.5 },
+      { x1: 1.5, y1: 9.5, x2: 6, y2: 9.5 },
+      { x1: -6, y1: 6.8, x2: -2, y2: 6.8 },
+      { x1: 2, y1: 6.8, x2: 6, y2: 6.8 },
+      { x1: -6, y1: 3.2, x2: -1.2, y2: 3.2 },
+      { x1: 1.2, y1: 3.2, x2: 6, y2: 3.2 },
     ],
   }),
 ];
