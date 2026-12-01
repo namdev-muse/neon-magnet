@@ -1,4 +1,4 @@
-// Neon Magnet v0.3.0 — Three.js presentation layer.
+// Neon Magnet v0.3.1 — Three.js presentation layer.
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 import * as THREE from 'three';
@@ -582,7 +582,19 @@ function buildArenaScene(arena) {
     const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: POL_COLORS.off, transparent: true, opacity: 0 }));
     beam.frustumCulled = false;
     arenaGroup.add(beam);
-    pylonVisuals.push({ post, top, ring, badge, fieldRings, beam, index: i, flashT: 0, wx: w.x, wz: w.z });
+    // Beam chevrons (v0.3.1): two cones ride the beam — toward the
+    // pylon for attract, away for repel — so pull vs push reads by
+    // MOTION, not colour alone (M3 playtest gap).
+    const chevrons = [];
+    for (let k = 0; k < 2; k++) {
+      const ch = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 0.36, 10),
+        new THREE.MeshBasicMaterial({ color: POL_COLORS.off, transparent: true, opacity: 0 }),
+      );
+      arenaGroup.add(ch);
+      chevrons.push(ch);
+    }
+    pylonVisuals.push({ post, top, ring, badge, fieldRings, beam, chevrons, index: i, flashT: 0, wx: w.x, wz: w.z });
   });
   // pads: floor rings with a floating gem; lit = gold, unlit = dim cyan
   const padGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.08, 20);
@@ -676,8 +688,9 @@ function syncOrbVisuals(run, t) {
   // eye — toggle away to release).
   const speed = Math.hypot(run.orb.vx, run.orb.vy);
   if (orbMesh) {
-    const stretch = Math.min(0.35, speed * 0.045);
-    orbMesh.scale.set(1 + stretch, 1 - stretch * 0.5, 1 + stretch);
+    // v0.3.1: stronger stretch so speed reads even in a still frame.
+    const stretch = Math.min(0.5, speed * 0.07);
+    orbMesh.scale.set(1 + stretch, 1 - stretch * 0.55, 1 + stretch);
     if (speed > 0.01) orbMesh.rotation.y = Math.atan2(run.orb.vx, run.orb.vy);
   }
   let stuck = false;
@@ -732,6 +745,24 @@ function syncOrbVisuals(run, t) {
       v.beam.material.color.setHex(hex);
       v.beam.material.opacity = pol === 0 ? 0 : 0.35 * ramp;
     }
+    if (v.chevrons) {
+      const from = new THREE.Vector3(v.wx, 0.9, v.wz);
+      const dir = new THREE.Vector3().subVectors(w, from);
+      const len = dir.length() || 1;
+      dir.normalize();
+      for (let k = 0; k < v.chevrons.length; k++) {
+        const ch = v.chevrons[k];
+        if (pol === 0 || len < 1.2) { ch.material.opacity = 0; continue; }
+        // Attract: chevrons flow core->pylon; repel: pylon->core.
+        let phase = ((t * 1.4 + k * 0.5 + v.index * 0.23) % 1 + 1) % 1;
+        if (pol === 1) phase = 1 - phase;
+        ch.position.copy(from).addScaledVector(dir, 0.6 + phase * (len - 1.2));
+        const aim = pol === 1 ? dir.clone().negate() : dir;
+        ch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim);
+        ch.material.color.setHex(hex);
+        ch.material.opacity = 0.85 * ramp;
+      }
+    }
   }
   // pads: lit = gold + raised gem
   for (const v of padVisuals) {
@@ -760,7 +791,7 @@ function syncOrbVisuals(run, t) {
     gateVisual.torus.scale.set(s, s, s);
     gateVisual.torus.material.emissiveIntensity = open ? 1.5 + Math.sin(t * 5) * 0.35 : 0.45;
     gateVisual.disc.material.opacity = open ? 0.6 : 0.25;
-    gateVisual.beam.material.opacity = open ? 0.26 + Math.sin(t * 4) * 0.08 : 0;
+    gateVisual.beam.material.opacity = open ? 0.42 + Math.sin(t * 4) * 0.10 : 0;
   }
 }
 
