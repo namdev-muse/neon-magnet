@@ -2,7 +2,7 @@
 
 A 3D neon magnetism puzzle built with Three.js. A metal core rests on a neon arena floor. Tap magnet pylons to cycle their polarity — attract pulls the core, repel pushes it away. Light every energy pad, then route the core into the gate before the void pits drain your charges. Momentum management is the skill.
 
-**Status: v0.5.0 — M5 polish & robustness, live.** Play it: https://namdev-muse.github.io/neon-magnet/ — 12 hand-crafted arenas in a bot-verified difficulty curve, plus **Endless Magnet**: seeded depths that ride the arena curve and keep going (mirror-flipped fields, extra void pits on deeper loops, one fail ends the run, best depth + total score saved). Full loop: live 3D menu, screen stack, HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, per-arena S/A/B clear ranks, settings, FPS guard, and bot-verified sim rules. Physics stays frozen since M2 — the difficulty curve is unchanged; v0.3.x added the feel pass (field-line rings + force beams with pull/push chevrons, pad beacons, core stretch/sparks/stuck flash, polarity-audible toggle SFX, gate-open beat, charge-loss HUD pulse); v0.5.0 polishes portrait framing, menu demo framing, Play/Next-up agreement, directional core stretch, and reduce-flashing coverage.
+**Status: v1.0.0 — released, live.** Play it: https://namdev-muse.github.io/neon-magnet/ — 12 hand-crafted arenas in a bot-verified difficulty curve, plus **Endless Magnet**: seeded depths that ride the arena curve and keep going (mirror-flipped fields, extra void pits on deeper loops, one fail ends the run, best depth + total score saved). Full loop: live 3D menu, screen stack, HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, per-arena S/A/B clear ranks, settings, FPS guard, and bot-verified sim rules. Physics stays frozen since M2 — the difficulty curve is unchanged; v0.3.x added the feel pass (field-line rings + force beams with pull/push chevrons, pad beacons, core stretch/sparks/stuck flash, polarity-audible toggle SFX, gate-open beat, charge-loss HUD pulse); v0.5.0 polished portrait framing, menu demo framing, Play/Next-up agreement, directional core stretch, and reduce-flashing coverage. v1.0.0 is the release build of that exact playtested game — no gameplay changes from v0.5.0.
 
 ![Menu](docs/screenshots/menu-1280x720.png)
 ![Gameplay](docs/screenshots/gameplay-1280x720.png)
@@ -65,6 +65,13 @@ npm run serve         # local server on port 8946
 
 - `?arena=N` jumps straight into arena N; `?unlock=1` unlocks all arenas; `?seed=N` fixes the run seed.
 - `?endless=1&seed=N&depth=N` starts Endless Magnet at a fixed seed/depth.
+
+## Known issues (v1.0.0)
+
+- **Gate entry is a skill move.** The core sticks to gate-adjacent pylon faces; entering the gate often needs a repel-orbit off the neighbouring pylon's face rather than a straight attract line. Documented in How to Play; physics is frozen by design.
+- **Cycle-through knockback.** Cycling a pylon from attract to repel (or off) while the core rests against it gives the core a visible shove — intended, but it can surprise first-time players.
+- **Portrait framing.** On tall phone aspect ratios the arena fits the width, leaving vertical bands above/below. Reduced in v0.5.0, not eliminated — a geometry limit of fitting a wide arena in a narrow viewport.
+- **Endless variety.** Endless depths are mirror-flipped variants of the 12 campaign arenas, looping with extra void pits — deliberately not free-form procedural, so every depth inherits bot-verified clearability.
 
 ## License
 

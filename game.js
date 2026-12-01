@@ -1,4 +1,4 @@
-// Neon Magnet v0.5.0 — Three.js presentation layer.
+// Neon Magnet v1.0.0 — Three.js presentation layer.
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 import * as THREE from 'three';

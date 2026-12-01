@@ -1,4 +1,4 @@
-// Neon Magnet v0.5.0 — pure simulation core (no DOM, no Three.js).
+// Neon Magnet v1.0.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon magnetism puzzle: a metal core (orb) rests on a neon
 // arena floor. Fixed magnet pylons each have a polarity: attract /
@@ -27,7 +27,7 @@
 // the sim has no randomness of its own, so identical
 // (arena, seed, inputs) always produce identical runs.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 
 // ---------------------------------------------------------------- helpers
 export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
