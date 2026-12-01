@@ -1,4 +1,4 @@
-// Neon Magnet v0.3.0 — headless browser render check.
+// Neon Magnet v0.3.1 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
