@@ -1,5 +1,18 @@
 # Neon Magnet — devlog
 
+## v0.4.0 — M4 progression & depth: Endless Magnet (2026-12-01)
+
+**Endless Magnet** is in: seeded depths that ride the 12-arena difficulty curve in order (depth 1 = First Pull's field, depth 12 = The Apex Field), then loop with extra void pits and rising par. Each depth is a mirror-flipped variant of its campaign template, deterministic per (seed, depth). One failed depth ends the run; pads banked on the loss still count; best depth + total score persist. Per-arena S/A/B ranks (saved since M1) are verified with explicit tier tests and now also show on endless depth-cleared screens.
+
+**Design lesson (bot-driven, again):** free-form procedural arenas were built first — seeded pylon/pad/pit/wall placement with campaign-style clearances — and the bot gates rejected them across three tuning rounds: pits beside wall gaps trap routing in hover equilibria, pads shadowed by pylon posts trap the settle-and-release cycle, and even ±0.25 positional jitter on proven layouts re-routes the decision bot into traps (campaign margins are that thin). Endless therefore inherits clearability from the hand-tuned layouts: mirror flips preserve every distance exactly, so a depth clears in exactly its template's bot time (24.8s → 79.5s across depths 1–12). Loop pits (depth 13+) sit at strict clearances and are bot-gated (depths 13–16 clear on both test seeds).
+
+Gates: smoke 172/172; decision bot clears endless depths 1–8 + loop depths 13–16, random-toggle 0/10 on depths 1/5/8, no-input fails; campaign curve unchanged (physics frozen); render check PASS incl. endless flow (depth clear → bank → Next Depth → menu best); size sweep inspected by eye.
+
+## v0.3.1 — M3 feel & juice (2026-12-01)
+
+Presentation-layer pass, physics frozen: field-line rings + force beams with pull/push chevrons (direction reads by motion, not colour alone), tall pad beacons so unlit pads stay readable behind pylon posts, core stretch + trail sparks + white stuck-ring when pressed to a post, polarity-audible toggle SFX (attract rises, repel falls, off clicks), gate-open beat, charge-loss HUD pip flash. Live playtest: FUN GO (Arena 1 cleared 4000/A, chevrons confirmed, gate entry first try).
+
+
 ## v0.2.1 — M2 live-playtest fix pass (2026-12-01)
 
 First hand playtest of the 12-arena set on the live build (tap-only, arenas 1/6/12): Arena 1 cleared (4000, rank A) but MIXED — the wall gap was effectively invisible; Arena 6 FUN (cleared on run 2, 5000, rank A) with sharp edges — centre pit brutal, low pit on the wall-slide line, hint text had the gap order reversed; Arena 12 MIXED (4/10 pads, zero pit deaths) — pads behind pylon posts are hard to see (noted for the M3 feel pass: pad beacons), and cycling through REPEL to OFF still knocks the core around despite the spin-up ramp. No hard bugs, no softlocks.
