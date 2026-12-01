@@ -1,4 +1,4 @@
-// Neon Magnet v0.2.1 — headless browser render check.
+// Neon Magnet v0.3.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
@@ -215,6 +215,10 @@ try {
   check('denied bundle fired (denied counter)', await page.evaluate(() => window.__game.feel().fxCounts.denied >= 1));
   check('core trail particles are alive after the pull', await page.evaluate(() => window.__game.feel().particlesAlive > 0),
     await page.evaluate(() => String(window.__game.feel().particlesAlive)));
+  check('field beams active for the attracting pylon (M3 field lines)', await page.evaluate(() => window.__game.feel().fieldBeamsActive >= 1),
+    await page.evaluate(() => JSON.stringify(window.__game.feel())));
+  check('pad beacons visible for every pad (M3 occlusion fix)', await page.evaluate(() => window.__game.feel().beaconsVisible === 3),
+    await page.evaluate(() => JSON.stringify(window.__game.feel())));
   // Autopilot clear from a fresh arena 1.
   await page.evaluate(() => window.__game.startArena(1));
   await page.evaluate(() => window.__game.autopilot(true));
@@ -231,6 +235,8 @@ try {
   check('complete screen shows the clear rank badge', await page.evaluate(() =>
     /^RANK [SAB]$/.test(document.getElementById('complete-rank').textContent.trim())));
   check('clear bundle fired (clear counter)', await page.evaluate(() => window.__game.feel().fxCounts.clear >= 1));
+  check('gate-open bundle fired when the last pad lit (M3)', await page.evaluate(() => window.__game.feel().fxCounts.gateopen >= 1),
+    await page.evaluate(() => JSON.stringify(window.__game.feel().fxCounts)));
   check('best score is saved after the clear', await page.evaluate(() => {
     const s = window.__game.save;
     return s.best && s.best[1] && s.best[1].score > 0;
