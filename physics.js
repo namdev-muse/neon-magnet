@@ -1,4 +1,4 @@
-// Neon Magnet v0.2.0 — pure simulation core (no DOM, no Three.js).
+// Neon Magnet v0.2.1 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon magnetism puzzle: a metal core (orb) rests on a neon
 // arena floor. Fixed magnet pylons each have a polarity: attract /
@@ -27,7 +27,7 @@
 // the sim has no randomness of its own, so identical
 // (arena, seed, inputs) always produce identical runs.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 
 // ---------------------------------------------------------------- helpers
 export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -127,7 +127,7 @@ export const ARENAS = [
     pits: [],
     walls: [
       // one wall with an east gap — the first routing lesson
-      { x1: -6, y1: 9, x2: 3.5, y2: 9 },
+      { x1: -6, y1: 9, x2: 2.2, y2: 9 },
     ],
   }),
   parseArena({
@@ -243,7 +243,7 @@ export const ARENAS = [
   parseArena({
     id: 6,
     name: 'The Gauntlet',
-    hint: 'Two staggered walls: west gap, then east gap. Work them in order.',
+    hint: 'Two staggered walls: east gap, then west gap. Work them in order.',
     accent: '#ff5d5d',
     charges: 3,
     parScore: 6100,
@@ -259,7 +259,7 @@ export const ARENAS = [
       { x: -4.8, y: 6.8 }, { x: 4.8, y: 6.8 },
     ],
     pits: [
-      { x: 0, y: 12.5, r: 1.35 }, { x: 0, y: 3.8, r: 1.15 },
+      { x: 0, y: 12.5, r: 1.3 }, { x: 0, y: 3.0, r: 1.05 },
     ],
     walls: [
       { x1: -6, y1: 10.8, x2: 2.5, y2: 10.8 },
@@ -385,7 +385,7 @@ export const ARENAS = [
   parseArena({
     id: 11,
     name: 'Magnet Storm',
-    hint: 'Seven pads in the storm lanes. Chain the side pylons and ride the centre gap.',
+    hint: 'Nine pads in the storm lanes. Chain the side pylons and ride the centre gaps.',
     accent: '#c6ff3d',
     charges: 3,
     parScore: 7500,
