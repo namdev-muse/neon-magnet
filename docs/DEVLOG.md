@@ -1,5 +1,11 @@
 # Neon Magnet — devlog
 
+## v0.2.1 — M2 live-playtest fix pass (2026-12-01)
+
+First hand playtest of the 12-arena set on the live build (tap-only, arenas 1/6/12): Arena 1 cleared (4000, rank A) but MIXED — the wall gap was effectively invisible; Arena 6 FUN (cleared on run 2, 5000, rank A) with sharp edges — centre pit brutal, low pit on the wall-slide line, hint text had the gap order reversed; Arena 12 MIXED (4/10 pads, zero pit deaths) — pads behind pylon posts are hard to see (noted for the M3 feel pass: pad beacons), and cycling through REPEL to OFF still knocks the core around despite the spin-up ramp. No hard bugs, no softlocks.
+
+Fixes: Arena 1's wall shortened (-6..3.5 → -6..2.2) so the east gap reads at a glance; Arena 6's centre pit shrunk (r1.35 → 1.2) and low pit moved off the slide line (y3.8 → 3.0, r1.05) — the decision bot now clears Arena 6 with all 3 charges; Arena 6/11 hint texts corrected. Bot curve re-verified after the pass: 24.8s → 79.5s, strictly increasing.
+
 ## v0.2.0 — M2 arena craft: 12 arenas (2026-12-01)
 
 The full 12-arena set is in, each with its own pylon layout, pad tour, pit/wall routing and par score, tuned against the decision bot so clear effort strictly increases arena by arena (mean clear times 22.2s → 79.5s, toggle counts 167 → 597). Random-toggle (0/20), spam-one-pylon (0/10) and no-input bots still fail on all 12.
