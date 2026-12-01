@@ -1,4 +1,4 @@
-// Neon Magnet v0.4.0 — smoke tests for the pure sim (physics.js).
+// Neon Magnet v0.5.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, ARENAS, arenaById, createRun, startRun, generateEndlessArena,
@@ -22,7 +22,7 @@ function runSteps(run, seconds) {
 }
 
 console.log('smoke: Neon Magnet ' + VERSION);
-check('version is 0.4.0', VERSION === '0.4.0', VERSION);
+check('version is 0.5.0', VERSION === '0.5.0', VERSION);
 check('12 arenas defined', ARENAS.length === 12);
 check('arena ids run 1..12 in order', ARENAS.every((a, i) => a.id === i + 1),
   ARENAS.map((a) => a.id).join(','));

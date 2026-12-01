@@ -1,4 +1,4 @@
-// Neon Magnet v0.4.0 — headless browser render check.
+// Neon Magnet v0.5.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
@@ -142,6 +142,10 @@ try {
     const b = document.getElementById('btn-play');
     return b && !b.classList.contains('hidden') && b.textContent.includes('Play');
   }));
+  check('Play label names the selected arena (M5 Next-up fix)', await page.evaluate(() =>
+    /Play — Arena 1/.test(document.getElementById('btn-play').textContent) &&
+    document.getElementById('menu-hint').textContent.includes('Next up: Arena 1')),
+    await page.evaluate(() => document.getElementById('btn-play').textContent + ' / ' + document.getElementById('menu-hint').textContent));
   check('no version text on the player-facing menu', !/v0\.\d+\.\d+|0\.\d+\.\d+/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 arenas', await page.evaluate(() => window.__game.arenas.length === 12));
@@ -385,7 +389,9 @@ try {
   await pageG.waitForFunction(() => window.__game, null, { timeout: 30000 });
   await pageG.evaluate(() => window.__game.setFlash(false));
   check('flash toggle turns flashing off (persisted)', await pageG.evaluate(() => window.__game.feel().flashEnabled === false && window.__game.save.settings.flash === false));
+  check('reduce-flashing stills CSS pulses via body class (M5)', await pageG.evaluate(() => document.body.classList.contains('reduce-flashing')));
   await pageG.evaluate(() => window.__game.setFlash(true));
+  check('reduce-flashing class clears when flashing re-enabled', await pageG.evaluate(() => !document.body.classList.contains('reduce-flashing')));
   await pageG.evaluate(() => window.__game.setMusic(false));
   check('music toggle stops the loop', await pageG.evaluate(() => window.__game.audio().musicPlaying === false));
   await pageG.evaluate(() => window.__game.setMusic(true));
