@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.1 — size sweep screenshots.
+// Neon Magnet v0.2.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
 // at 1280x720, 2560x1080 and 1080x2340 (portrait), plus an arena-3
 // framing shot. Inspect every shot by eye: no clipped or overlapping
@@ -117,19 +117,19 @@ try {
     console.log(`screenshots: gameplay-${size.name}.png saved`);
     await context.close();
   }
-  // Arena-3 framing shot (The Crown Field — ring, pits, violet accent).
+  // Arena-12 framing shot (The Apex Field — ring, walls, pink accent).
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok', hasTouch: true });
     const page = await context.newPage();
-    page.on('console', (msg) => { if (msg.type() === 'error') errors.push('arena3 console: ' + msg.text()); });
-    page.on('pageerror', (err) => errors.push('arena3 pageerror: ' + String(err)));
+    page.on('console', (msg) => { if (msg.type() === 'error') errors.push('arena12 console: ' + msg.text()); });
+    page.on('pageerror', (err) => errors.push('arena12 pageerror: ' + String(err)));
     await page.route(THREE_URL, (route) => route.fulfill({ path: cached }));
-    await page.goto(`http://127.0.0.1:${port}/?arena=3`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.goto(`http://127.0.0.1:${port}/?arena=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => window.__game && window.__game.state.phase === 'playing', null, { timeout: 30000 });
     await page.evaluate(() => window.__game.autopilot(true));
     await page.waitForTimeout(4000);
-    await page.screenshot({ path: path.join(SHOTS_DIR, 'arena3-1280x720.png'), timeout: 120000 });
-    console.log('screenshots: arena3-1280x720.png saved');
+    await page.screenshot({ path: path.join(SHOTS_DIR, 'arena12-1280x720.png'), timeout: 120000 });
+    console.log('screenshots: arena12-1280x720.png saved');
     await context.close();
   }
   fs.mkdirSync(DOCS_DIR, { recursive: true });

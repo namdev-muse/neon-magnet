@@ -1,10 +1,12 @@
-// Neon Magnet v0.1.1 — bot harness (anti-slop gates).
+// Neon Magnet v0.2.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:
 //  - Decision bot (reads core pos/vel + lit mask through the public
 //    sim state, acts only through toggle() with real routing
-//    decisions) clears all 3 arenas on seeds 1/7/42.
+//    decisions) clears all 12 arenas on seeds 1/7/42.
+//  - Difficulty curve: mean decision-bot clear time strictly
+//    increases arena by arena (M2 gate).
 //  - No-input bot (never toggles) never clears: the core never
 //    moves, so magnets are provably the only force.
 //  - Random-toggle bot (random pylon every 0.5s, 20 seeds per
@@ -78,13 +80,21 @@ function botTarget(run) {
         const cost = Math.hypot(e.x - orb.x, e.y - orb.y) + Math.hypot(e.x - target.x, e.y - target.y);
         if (cost < bestCost) { bestCost = cost; best = e; }
       }
-      // Aim just beyond the gap end (away from the wall body), so
-      // the core rounds the corner instead of pressing the wall.
+      // Aim at an exit point diagonally past the gap end (along the
+      // wall AND across to the target's side), so the core rounds
+      // the corner instead of pressing the wall face. Once the core
+      // is on the target's side of the wall line, head for the real
+      // target — never re-target the gap from past the corner.
+      // (M2: the along-wall-only gap point made the bot oscillate at
+      // gap thresholds on multi-wall arenas.)
       const dx = best.x - mid.x, dy = best.y - mid.y;
       const len = Math.hypot(dx, dy) || 1;
-      const gap = { x: best.x + (dx / len) * 0.9, y: best.y + (dy / len) * 0.9 };
-      // Once the core is at the gap, head for the real target.
-      if (Math.hypot(orb.x - gap.x, orb.y - gap.y) < 1.1) return target;
+      const ax = dx / len, ay = dy / len; // along-wall, toward gap end
+      let nx = -ay, ny = ax; // wall normal
+      if ((target.x - best.x) * nx + (target.y - best.y) * ny < 0) { nx = -nx; ny = -ny; } // toward target side
+      if ((orb.x - mid.x) * nx + (orb.y - mid.y) * ny > 0) return target;
+      const gap = { x: best.x + ax * 1.3 + nx * 1.3, y: best.y + ay * 1.3 + ny * 1.3 };
+      if (Math.hypot(orb.x - gap.x, orb.y - gap.y) < 0.9) return target;
       return gap;
     }
   }
@@ -248,6 +258,9 @@ for (const arena of ARENAS) {
   effort.push(clears > 0 ? totalTime / clears : Infinity);
 }
 console.log('  INFO mean clear times: ' + effort.map((v, i) => `A${i + 1}=${v.toFixed(1)}s`).join(' '));
+check('difficulty curve: mean decision-bot clear time strictly increases across all 12 arenas',
+  effort.every((v, i) => i === 0 || v > effort[i - 1]),
+  effort.map((v) => v.toFixed(1)).join(','));
 
 for (const arena of ARENAS) {
   const idle = dumbBot('none', arena.id, 1);

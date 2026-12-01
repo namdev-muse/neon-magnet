@@ -1,4 +1,4 @@
-// Neon Magnet v0.1.1 — smoke tests for the pure sim (physics.js).
+// Neon Magnet v0.2.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, ARENAS, arenaById, createRun, startRun, toggle, step,
@@ -22,9 +22,9 @@ function runSteps(run, seconds) {
 }
 
 console.log('smoke: Neon Magnet ' + VERSION);
-check('version is 0.1.1', VERSION === '0.1.1', VERSION);
-check('3 arenas defined', ARENAS.length === 3);
-check('arena ids run 1..3 in order', ARENAS.every((a, i) => a.id === i + 1),
+check('version is 0.2.0', VERSION === '0.2.0', VERSION);
+check('12 arenas defined', ARENAS.length === 12);
+check('arena ids run 1..12 in order', ARENAS.every((a, i) => a.id === i + 1),
   ARENAS.map((a) => a.id).join(','));
 check('arena names are distinct', new Set(ARENAS.map((a) => a.name)).size === ARENAS.length);
 check('arena accents are distinct', new Set(ARENAS.map((a) => a.accent)).size === ARENAS.length);

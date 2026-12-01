@@ -1,10 +1,10 @@
-// Neon Magnet v0.1.1 — headless browser render check.
+// Neon Magnet v0.2.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
 //     arena 1 behind the menu), with no version/engine text
 //     anywhere the player can see, one clear primary Play action,
-//     and 3 arena cards
+//     and 12 arena cards
 //   - Play starts arena 1 with the HUD; toggling a pylon to attract
 //     visibly pulls the core ON SCREEN (screen-space asserted) and
 //     lights the teaching pad
@@ -14,8 +14,8 @@
 //     real browser; the complete screen shows score + parts + rank;
 //     the best score is saved; arena 2 unlocks
 //   - pause focuses Resume; Enter resumes
-//   - ?arena=2 / ?arena=3 jump straight into those arenas (the
-//     playtest path); arena 3 is the last arena (All Arenas Clear)
+//   - ?arena=2 / ?arena=12 jump straight into those arenas (the
+//     playtest path); arena 12 is the last arena (All Arenas Clear)
 //   - feel state returns to rest; shake/flash/music toggles work; the
 //     FPS guard steps the DPR cap down on a 2x-DPI page
 //   - portrait layout fits with the HUD visible
@@ -140,7 +140,7 @@ try {
   }));
   check('no version text on the player-facing menu', !/v0\.\d+\.\d+|0\.\d+\.\d+/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
-  check('menu lists 3 arenas', await page.evaluate(() => window.__game.arenas.length === 3));
+  check('menu lists 12 arenas', await page.evaluate(() => window.__game.arenas.length === 12));
   const demo1 = await page.evaluate(() => window.__game.info());
   check('live demo core exists behind the menu', demo1.phase === 'menu' && demo1.orb !== null, JSON.stringify(demo1));
   await page.waitForTimeout(4000);
@@ -154,8 +154,8 @@ try {
   // --- arena select ---------------------------------------------------------
   await page.click('#btn-arenas');
   await page.waitForFunction(() => !document.getElementById('arenas').classList.contains('hidden'), null, { timeout: 5000 });
-  check('arena select shows 3 arena cards', await page.evaluate(() => document.querySelectorAll('#arena-grid .track-card').length === 3));
-  check('arena 1 unlocked, arenas 2-3 locked on a fresh save', await page.evaluate(() => {
+  check('arena select shows 12 arena cards', await page.evaluate(() => document.querySelectorAll('#arena-grid .track-card').length === 12));
+  check('arena 1 unlocked, arenas 2-12 locked on a fresh save', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#arena-grid .track-card')];
     return !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
   }));
@@ -286,21 +286,21 @@ try {
     await page2.evaluate(() => document.getElementById('hud-pads').textContent + ' / ' + document.getElementById('hud-gate').textContent));
   await context2.close();
 
-  // --- ?arena=3 last-arena playtest path (loads + autopilot progress) ----------
+  // --- ?arena=12 last-arena playtest path (loads + autopilot progress) ----------
   const context3 = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
-  const page3 = await newPage(context3, 'arena3');
-  await page3.goto(`http://127.0.0.1:${port}/?arena=3`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const page3 = await newPage(context3, 'arena12');
+  await page3.goto(`http://127.0.0.1:${port}/?arena=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page3.waitForFunction(() => window.__game, null, { timeout: 30000 });
   await page3.waitForFunction(() => window.__game.state.phase === 'playing', null, { timeout: 5000 });
-  check('?arena=3 jumps straight into arena 3', await page3.evaluate(() => window.__game.state.arenaId === 3));
+  check('?arena=12 jumps straight into arena 12', await page3.evaluate(() => window.__game.state.arenaId === 12));
   const c3 = await page3.evaluate(() => window.__game.info());
-  check('arena 3 has 6 pads', c3.total === 6, JSON.stringify(c3));
+  check('arena 12 has 10 pads', c3.total === 10, JSON.stringify(c3));
   await page3.evaluate(() => window.__game.autopilot(true));
   await page3.waitForFunction(() => window.__game.info().lit >= 2, null, { timeout: 180000 }).catch(() => {});
   const c3b = await page3.evaluate(() => window.__game.info());
-  check('autopilot makes real progress on arena 3 (2+ pads lit)', c3b.lit >= 2, JSON.stringify(c3b));
-  await page3.screenshot({ timeout: 120000, path: path.join(SHOTS_DIR, 'arena3-1280x720.png') });
-  console.log('render-check: arena 3 shot captured');
+  check('autopilot makes real progress on arena 12 (2+ pads lit)', c3b.lit >= 2, JSON.stringify(c3b));
+  await page3.screenshot({ timeout: 120000, path: path.join(SHOTS_DIR, 'arena12-1280x720.png') });
+  console.log('render-check: arena 12 shot captured');
   await context3.close();
 
   // --- toggles + FPS guard -------------------------------------------------------
@@ -384,4 +384,4 @@ try {
 }
 
 if (failures.length > 0) { console.error(`render-check: ${failures.length} failure(s)`); process.exit(1); }
-console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, arenas, gameplay, arena 3, portrait)`);
+console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, arenas, gameplay, arena 12, portrait)`);
