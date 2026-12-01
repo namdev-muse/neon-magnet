@@ -1,5 +1,9 @@
 # Neon Magnet — devlog
 
+## v1.0.0 — release (2026-12-01)
+
+Release build: the exact v0.5.0 game that passed the live FUN playtest, version-bumped to 1.0.0 with refreshed README + screenshots and a known-issues list. No gameplay or physics changes — the M2 difficulty curve (decision-bot clears 24.8s → 79.5s, strictly increasing) and all bot gates stand as shipped. 12 hand-crafted arenas + Endless Magnet, per-arena S/A/B ranks, full feel pass, FPS guard.
+
 ## v0.5.0 — M5 polish & robustness (2026-12-01)
 
 Presentation-only pass, physics frozen (campaign curve unchanged 24.8s → 79.5s): portrait framing tightened (steeper top-down rig + tighter width margin so the arena stretches taller and the vertical bands shrink; menu panel centres in portrait, pylon buttons and HUD type enlarge for touch), landscape menu demo shifted right of the panel so the live arena is fully visible, Play now names its arena ("Play — Arena N") and defaults to the next uncleared arena so Play and the "Next up" hint always agree, core stretch is now directional (elongates along travel, reads in a still frame), reduce-flashing also stills the CSS pulse animations, FPS guard refreshes the perf readout immediately. HUD already showed current-run state only (verified, no stale max). Gates: smoke + bot + render check + size sweep by eye; live FUN playtest decides M5.
